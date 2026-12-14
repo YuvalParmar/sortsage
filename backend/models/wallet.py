@@ -154,17 +154,20 @@ def get_leaderboard(limit: int = 100) -> list:
 
 def get_partner_deals() -> Dict[str, Any]:
     """Public deals catalog - marketing value"""
+    partners = []
+    for k, v in PARTNER_DEALS.items():
+        # Calculate sample savings for $100 purchase
+        sample_savings = round(100 * v["discount"] / 100, 2)
+        partners.append({
+            "id": k,
+            "name": v["name"],
+            "discount": v["discount"],
+            "currency": v["currency"],
+            "benefit": f"Save ${sample_savings:.2f} on $100 purchase"
+        })
+
     return {
-        "partners": [
-            {
-                "id": k,
-                "name": v["name"],
-                "discount": v["discount"],
-                "currency": v["currency"],
-                "benefit": f"Save ${v['discount']*quantity:.2f}" if (quantity := 100/v["discount"]) else ""
-            }
-            for k, v in PARTNER_DEALS.items()
-        ],
+        "partners": partners,
         "total_partners": len(PARTNER_DEALS),
         "average_savings": "16% per transaction"
     }

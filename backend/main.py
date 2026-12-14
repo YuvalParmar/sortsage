@@ -616,5 +616,56 @@ async def health():
     }
 
 
+# ============ Wallet & Recoins Economy Endpoints =============
+
+# Wallet functions are imported inside endpoints to avoid circular imports
+# and to support lazy loading when the wallet module is not needed
+
+@app.get("/wallet/{user_id}")
+async def get_wallet(user_id: str):
+    """Get user wallet balance and transaction history."""
+    from models.wallet import create_or_get_wallet
+    wallet = create_or_get_wallet(user_id)
+    return wallet.to_dict()
+
+
+@app.post("/wallet/earn")
+async def earn_recoins_endpoint(user_id: str = Query(..., description="User ID"),
+                                  amount: float = Query(10.0, gt=0, description="Amount to earn"),
+                                  material: str = Query("plastic_1", description="Material type"),
+                                  city: str = Query("san_francisco", description="City for bonus multipliers")):
+    """Earn Recoins for verified sorting activity."""
+    from models.wallet import earn_recoins
+    result = earn_recoins(user_id, amount=amount, material=material, city=city)
+    if "error" in result:
+        raise HTTPException(status_code=400, detail=result["error"])
+    return result
+
+
+@app.post("/wallet/spend")
+async def spend_recoins_endpoint(user_id: str = Query(..., description="User ID"),
+                                   deal_key: str = Query("target", description="Partner deal key")):
+    """Spend Recoins on partner discounts."""
+    from models.wallet import spend_recoins
+    result = spend_recoins(user_id, deal_key=deal_key)
+    if "error" in result:
+        raise HTTPException(status_code=400, detail=result["error"])
+    return result
+
+
+@app.get("/leaderboard")
+async def leaderboard(limit: int = 50):
+    """Get community sorting leaderboard."""
+    from models.wallet import get_leaderboard
+    return {"leaderboard": get_leaderboard(limit)}
+
+
+@app.get("/partners")
+async def list_partners():
+    """Get available partner discount deals."""
+    from models.wallet import get_partner_deals
+    return get_partner_deals()
+
+
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)
