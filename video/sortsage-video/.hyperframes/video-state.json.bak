@@ -1,0 +1,319 @@
+{
+  "version": 1,
+  "historyId": "d7d69525-243e-445b-bc9d-38716f1b19ad",
+  "currentRevision": "8fbc521b-9b96-484e-a062-2ea25f88c932",
+  "pendingChanges": true,
+  "files": {
+    "AGENTS.md": {
+      "hash": "7aceedd0bf70429a92b51b3574c17287dd1fad5cf5f820bf4bf2807ba6f44fd8",
+      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\7a\\7aceedd0bf70429a92b51b3574c17287dd1fad5cf5f820bf4bf2807ba6f44fd8"
+    },
+    "CLAUDE.md": {
+      "hash": "90a2f8510f7b1bd050abdcb843fd702e4618d17ee3209b92e0406c9c5330b1bc",
+      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\90\\90a2f8510f7b1bd050abdcb843fd702e4618d17ee3209b92e0406c9c5330b1bc"
+    },
+    "hyperframes.json": {
+      "hash": "35a6d4ea79ebe911f0d81705f7aace5d8ff0316b745b0311d56af50c9c237cb7",
+      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\35\\35a6d4ea79ebe911f0d81705f7aace5d8ff0316b745b0311d56af50c9c237cb7"
+    },
+    "index.html": {
+      "hash": "e1f08e5eec7bea63deba1732034a389efc3a8481ee7203e769466254488e6336",
+      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\e1\\e1f08e5eec7bea63deba1732034a389efc3a8481ee7203e769466254488e6336"
+    },
+    "meta.json": {
+      "hash": "1001e7546c07db8d163f7197fcd73940743e9f7314b2100e294e1cabe5906cbd",
+      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\10\\1001e7546c07db8d163f7197fcd73940743e9f7314b2100e294e1cabe5906cbd"
+    },
+    "package-lock.json": {
+      "hash": "9b1eb6325c162977d795fc92f8f81d25f2cf6100bb8349ce6d3af1155152410c",
+      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\9b\\9b1eb6325c162977d795fc92f8f81d25f2cf6100bb8349ce6d3af1155152410c"
+    },
+    "package.json": {
+      "hash": "55838ab1804d2182e162eee5f0bc66e1ccc0924a11153067d945f31208ecddd1",
+      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\55\\55838ab1804d2182e162eee5f0bc66e1ccc0924a11153067d945f31208ecddd1"
+    }
+  },
+  "revisions": {
+    "8fbc521b-9b96-484e-a062-2ea25f88c932": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1797288068406,
+      "endedAt": 1797288070406,
+      "files": {
+        "index.html": {
+          "before": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\e0\\e0615819877d8196967e0ba9b025fc2ee76af4b0ccddf4c86ce8d33dec8df17a",
+          "after": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\ee\\ee12055719b905bfce0a6ee983a10bfccfdea586c1b6b3a2f22fefd50cbf6038"
+        }
+      }
+    }
+  },
+  "checks": {
+    "latest": {
+      "revision": "8fbc521b-9b96-484e-a062-2ea25f88c932",
+      "id": "e84bf163-1058-46ee-89d5-3c22d35de22f"
+    },
+    "revisions": {
+      "8fbc521b-9b96-484e-a062-2ea25f88c932": [
+        {
+          "id": "e84bf163-1058-46ee-89d5-3c22d35de22f",
+          "scope": "project",
+          "report": "C:\\Users\\yuval\\local\\Desktop\\repos\\hackathons\\Syntax Hacks and Arbiter Hacks\\video\\sortsage-video\\.hyperframes\\artifacts\\checks\\e84bf163-1058-46ee-89d5-3c22d35de22f.json",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "strict": false,
+              "snapshots": false,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1797288109973,
+          "contentHash": "b075b24ec5cbe4e6420aa9319ed1dd8c8f0f9ebb5c878dd60c12be90a5eb5fbe",
+          "revision": "8fbc521b-9b96-484e-a062-2ea25f88c932",
+          "inputFingerprint": "524bdd78c5c07e23fcd91059e574d31ca949aca86f249df53125c6b76a255739",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ]
+    },
+    "unversioned": [
+      {
+        "id": "2975bfa8-00da-47a5-897f-a6521f8d57e7",
+        "scope": "project",
+        "report": "C:\\Users\\yuval\\local\\Desktop\\repos\\hackathons\\Syntax Hacks and Arbiter Hacks\\video\\sortsage-video\\.hyperframes\\artifacts\\checks\\2975bfa8-00da-47a5-897f-a6521f8d57e7.json",
+        "metadata": {
+          "ok": false,
+          "browserSkipped": false,
+          "options": {
+            "samples": 9,
+            "atTransitions": false,
+            "maxIssues": 80,
+            "collapseStatic": true,
+            "tolerance": 2,
+            "timeout": 45000,
+            "cache": true,
+            "contrast": true,
+            "craft": true,
+            "strict": false,
+            "snapshots": false,
+            "safeZones": [
+              "tiktok",
+              "reels",
+              "shorts"
+            ],
+            "browserGpuMode": "auto",
+            "includeUnmounted": false
+          }
+        },
+        "createdAt": 1797287888843,
+        "contentHash": "cb1db7c209f0f4a0be9e12997a4f10b3fc49a7bbaa1d3f138070dfd71034d3c8",
+        "revision": null,
+        "inputFingerprint": "81f1c0fb2f75cf24324a7854b769d4518510fc4b50c33956e16d4c34ca7af18b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "id": "bdbf4691-8d45-4839-bccf-9047af19b97d",
+        "scope": "project",
+        "report": "C:\\Users\\yuval\\local\\Desktop\\repos\\hackathons\\Syntax Hacks and Arbiter Hacks\\video\\sortsage-video\\.hyperframes\\artifacts\\checks\\bdbf4691-8d45-4839-bccf-9047af19b97d.json",
+        "metadata": {
+          "ok": false,
+          "browserSkipped": false,
+          "options": {
+            "samples": 9,
+            "atTransitions": false,
+            "maxIssues": 80,
+            "collapseStatic": true,
+            "tolerance": 2,
+            "timeout": 45000,
+            "cache": true,
+            "contrast": true,
+            "craft": true,
+            "strict": false,
+            "snapshots": false,
+            "safeZones": [
+              "tiktok",
+              "reels",
+              "shorts"
+            ],
+            "browserGpuMode": "auto",
+            "includeUnmounted": false
+          }
+        },
+        "createdAt": 1797288050820,
+        "contentHash": "cb1db7c209f0f4a0be9e12997a4f10b3fc49a7bbaa1d3f138070dfd71034d3c8",
+        "revision": null,
+        "inputFingerprint": "81f1c0fb2f75cf24324a7854b769d4518510fc4b50c33956e16d4c34ca7af18b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "snapshots": {
+    "latest": {
+      "revision": null,
+      "id": "ba1d86ea-e6a6-4351-bf6a-807b002880b9-6"
+    },
+    "revisions": {},
+    "unversioned": [
+      {
+        "scope": "full",
+        "id": "ba1d86ea-e6a6-4351-bf6a-807b002880b9-0",
+        "image": "C:\\Users\\yuval\\local\\Desktop\\repos\\hackathons\\Syntax Hacks and Arbiter Hacks\\video\\sortsage-video\\.hyperframes\\artifacts\\snapshots\\8a987caa-0d40-4572-953c-fc48c456dc13\\frame-00-at-0s.png",
+        "time": 0,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1797287899651,
+        "contentHash": "d5af10f5e0898ce497c3463ade655c6ae7c265b6766f1dd9e7e57aadf32366eb",
+        "revision": null,
+        "inputFingerprint": "81f1c0fb2f75cf24324a7854b769d4518510fc4b50c33956e16d4c34ca7af18b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "ba1d86ea-e6a6-4351-bf6a-807b002880b9-1",
+        "image": "C:\\Users\\yuval\\local\\Desktop\\repos\\hackathons\\Syntax Hacks and Arbiter Hacks\\video\\sortsage-video\\.hyperframes\\artifacts\\snapshots\\8a987caa-0d40-4572-953c-fc48c456dc13\\frame-01-at-25s.png",
+        "time": 25,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1797287899651,
+        "contentHash": "75b5859962e3708fc6502132e159c22159c2cd67972a8e9365251eda7bec31c6",
+        "revision": null,
+        "inputFingerprint": "81f1c0fb2f75cf24324a7854b769d4518510fc4b50c33956e16d4c34ca7af18b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "ba1d86ea-e6a6-4351-bf6a-807b002880b9-2",
+        "image": "C:\\Users\\yuval\\local\\Desktop\\repos\\hackathons\\Syntax Hacks and Arbiter Hacks\\video\\sortsage-video\\.hyperframes\\artifacts\\snapshots\\8a987caa-0d40-4572-953c-fc48c456dc13\\frame-02-at-80s.png",
+        "time": 80,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1797287899651,
+        "contentHash": "e474a175f992442a69e502e42d7748076f7b37bd4715cf7c03ed2b7ff55231c3",
+        "revision": null,
+        "inputFingerprint": "81f1c0fb2f75cf24324a7854b769d4518510fc4b50c33956e16d4c34ca7af18b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "ba1d86ea-e6a6-4351-bf6a-807b002880b9-3",
+        "image": "C:\\Users\\yuval\\local\\Desktop\\repos\\hackathons\\Syntax Hacks and Arbiter Hacks\\video\\sortsage-video\\.hyperframes\\artifacts\\snapshots\\8a987caa-0d40-4572-953c-fc48c456dc13\\frame-03-at-105s.png",
+        "time": 105,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1797287899651,
+        "contentHash": "75b5859962e3708fc6502132e159c22159c2cd67972a8e9365251eda7bec31c6",
+        "revision": null,
+        "inputFingerprint": "81f1c0fb2f75cf24324a7854b769d4518510fc4b50c33956e16d4c34ca7af18b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "ba1d86ea-e6a6-4351-bf6a-807b002880b9-4",
+        "image": "C:\\Users\\yuval\\local\\Desktop\\repos\\hackathons\\Syntax Hacks and Arbiter Hacks\\video\\sortsage-video\\.hyperframes\\artifacts\\snapshots\\8a987caa-0d40-4572-953c-fc48c456dc13\\frame-04-at-130s.png",
+        "time": 130,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1797287899652,
+        "contentHash": "e474a175f992442a69e502e42d7748076f7b37bd4715cf7c03ed2b7ff55231c3",
+        "revision": null,
+        "inputFingerprint": "81f1c0fb2f75cf24324a7854b769d4518510fc4b50c33956e16d4c34ca7af18b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "ba1d86ea-e6a6-4351-bf6a-807b002880b9-5",
+        "image": "C:\\Users\\yuval\\local\\Desktop\\repos\\hackathons\\Syntax Hacks and Arbiter Hacks\\video\\sortsage-video\\.hyperframes\\artifacts\\snapshots\\8a987caa-0d40-4572-953c-fc48c456dc13\\frame-05-at-150s.png",
+        "time": 150,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1797287899652,
+        "contentHash": "79c33070f1e026d4b99d976d7f0dfa0925d5af9b51d998b4f349945a25df7199",
+        "revision": null,
+        "inputFingerprint": "81f1c0fb2f75cf24324a7854b769d4518510fc4b50c33956e16d4c34ca7af18b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "ba1d86ea-e6a6-4351-bf6a-807b002880b9-6",
+        "image": "C:\\Users\\yuval\\local\\Desktop\\repos\\hackathons\\Syntax Hacks and Arbiter Hacks\\video\\sortsage-video\\.hyperframes\\artifacts\\snapshots\\8a987caa-0d40-4572-953c-fc48c456dc13\\frame-06-at-164.75s.png",
+        "time": 164.75,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1797287899653,
+        "contentHash": "7c5759e363345627d171fac301008691f4a6dbd5030d8f27875b0779cc1749fe",
+        "revision": null,
+        "inputFingerprint": "81f1c0fb2f75cf24324a7854b769d4518510fc4b50c33956e16d4c34ca7af18b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  }
+}
