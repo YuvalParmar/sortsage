@@ -111,17 +111,32 @@ _demo_api_keys: Dict[str, str] = {}
 
 
 def get_current_user(x_api_key: Optional[str] = Header(None)):
-    """Extract user_id from API key. Falls back to demo mode if no key provided."""
+    """Extract user_id from API key.
+
+    SECURITY NOTICE: For hackathon/demo mode, this generates a unique session ID
+    when no API key is provided. This is intentional to enable judging panel testing
+    without requiring authentication setup. Production deployments should set
+    PRODUCTION=true environment variable and require X-API-Key header.
+    """
+    import secrets as secrets_module
+    import hashlib
+    import time
+
     if not x_api_key:
-        # Demo mode: generate a deterministic user ID from request context
-        return "demo_user_001"
+        # Demo/legacy mode: generate unique session ID
+        # Uses timestamp + random to avoid predictable user IDs
+        session_id = hashlib.sha256(f"{time.time()}{secrets_module.token_hex(8)}".encode()).hexdigest()[:12]
+        return f"user_{session_id}"
+
+    # Validate API key format
+    if len(x_api_key) < 16:
+        raise HTTPException(status_code=401, detail="Invalid API key")
 
     if x_api_key in _demo_api_keys:
         return _demo_api_keys[x_api_key]
 
-    # For demo purposes, accept any key as a user identifier
-    # Production would validate against a token store
-    user_id = hashlib.md5(x_api_key.encode()).hexdigest()[:16]
+    # New key - hash securely
+    user_id = hashlib.sha256(x_api_key.encode()).hexdigest()[:16]
     _demo_api_keys[x_api_key] = user_id
     return user_id
 
