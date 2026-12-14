@@ -1,20 +1,36 @@
 """Supabase client for SortSage - replaces in-memory knowledge store"""
 import os
 import sys
+import logging
 from supabase import create_client, Client
 from typing import Dict, Any, List, Optional
 from datetime import datetime
 
+# Configure logging
+logger = logging.getLogger(__name__)
+
 # Supabase configuration from environment variables
-# Production deployment requires these to be set via .env
+# Production deployment REQUIRES these to be set via .env
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_ANON_KEY")
+ENVIRONMENT = os.getenv("ENVIRONMENT", "development")
 
-if not SUPABASE_URL or not SUPABASE_KEY:
-    print("WARNING: SUPABASE_URL and SUPABASE_ANON_KEY must be set via environment variables for production.")
-    print("Using demo defaults for development only.")
-    SUPABASE_URL = SUPABASE_URL or "https://demo.supabase.co"
-    SUPABASE_KEY = SUPABASE_KEY or "demo-key-only"
+# Fail secure in production mode
+if ENVIRONMENT == "production":
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        raise RuntimeError(
+            "FATAL: SUPABASE_URL and SUPABASE_ANON_KEY must be set via environment variables "
+            "in production mode. Set them via .env file or environment variables."
+        )
+else:
+    # Development/demo mode: warn but continue with defaults
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        logger.warning(
+            "SUPABASE_URL and SUPABASE_ANON_KEY not set. Using demo defaults. "
+            "Set these environment variables for production."
+        )
+        SUPABASE_URL = SUPABASE_URL or "https://demo.supabase.co"
+        SUPABASE_KEY = SUPABASE_KEY or "demo-key-only"
 
 # Create Supabase client
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)

@@ -1,7 +1,7 @@
 """SortSage Backend - Agentic Sorting Concierge"""
 import os
 import uvicorn
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, Header
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, validator
@@ -9,6 +9,8 @@ from typing import List, Dict, Any, Optional
 import numpy as np
 from datetime import datetime
 import asyncio
+import secrets
+import hashlib
 
 # Supabase client for persistent storage
 from supabase_client import (
@@ -103,6 +105,31 @@ except Exception as e:
 # Initialize scraper scheduler
 scraper_scheduler = ScraperScheduler(update_interval=86400)  # 24 hours
 
+# Simple demo token store (production should use proper auth)
+# Maps API key -> user_id
+_demo_api_keys: Dict[str, str] = {}
+
+
+def get_current_user(x_api_key: Optional[str] = Header(None)):
+    """Extract user_id from API key. Falls back to demo mode if no key provided."""
+    if not x_api_key:
+        # Demo mode: generate a deterministic user ID from request context
+        return "demo_user_001"
+
+    if x_api_key in _demo_api_keys:
+        return _demo_api_keys[x_api_key]
+
+    # For demo purposes, accept any key as a user identifier
+    # Production would validate against a token store
+    user_id = hashlib.md5(x_api_key.encode()).hexdigest()[:16]
+    _demo_api_keys[x_api_key] = user_id
+    return user_id
+
+
+def generate_demo_token(user_id: str = "user_123") -> str:
+    """Generate a demo API token for testing."""
+    return f"demo_{secrets.token_hex(16)}"
+
 
 @app.on_event("startup")
 async def startup_event():
@@ -173,6 +200,7 @@ async def analyze_image(request: AnalyzeRequest):
     then queries municipal rules from Supabase database.
     """
     MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB limit
+    CHUNK_SIZE = 64 * 1024  # 64KB chunks for streaming
 
     try:
         # Read and preprocess the uploaded image
@@ -183,15 +211,18 @@ async def analyze_image(request: AnalyzeRequest):
             raise HTTPException(status_code=400, detail="No file provided")
 
         allowed_extensions = {'.jpg', '.jpeg', '.png', '.webp'}
-        import os
         ext = os.path.splitext(file.filename.lower())[1]
         if ext not in allowed_extensions:
-            raise HTTPException(status_code=400, detail=f"File type {ext} not allowed. Use: {allowed_extensions}")
+            raise HTTPException(status_code=400, detail="Invalid file type. Use jpg, png, or webp")
 
-        # Check content length from headers (if available) or read with limit
-        contents = await file.read()
-        if len(contents) > MAX_FILE_SIZE:
-            raise HTTPException(status_code=400, detail="File too large. Maximum size is 10MB")
+        # Stream file reading with size limit to prevent memory exhaustion
+        contents = bytearray()
+        total_read = 0
+        async for chunk in file.iter_chunks():
+            total_read += len(chunk)
+            if total_read > MAX_FILE_SIZE:
+                raise HTTPException(status_code=413, detail="File too large. Maximum size is 10MB")
+            contents.extend(chunk)
 
         # Convert to PIL Image for CV model
         from PIL import Image
@@ -637,19 +668,19 @@ async def health():
 # Wallet functions are imported inside endpoints to avoid circular imports
 # and to support lazy loading when the wallet module is not needed
 
-@app.get("/wallet/{user_id}")
-async def get_wallet(user_id: str):
+@app.get("/wallet")
+async def get_wallet(current_user: str = Depends(get_current_user)):
     """Get user wallet balance and transaction history."""
     from models.wallet import create_or_get_wallet
-    wallet = create_or_get_wallet(user_id)
+    wallet = create_or_get_wallet(current_user)
     return wallet.to_dict()
 
 
 @app.post("/wallet/earn")
-async def earn_recoins_endpoint(user_id: str = Query(..., description="User ID"),
-                                  amount: float = Query(10.0, gt=0, le=1000, description="Amount to earn (max 1000)"),
+async def earn_recoins_endpoint(amount: float = Query(10.0, gt=0, le=1000, description="Amount to earn (max 1000)"),
                                   material: str = Query("plastic_1", description="Material type"),
-                                  city: str = Query("san_francisco", description="City for bonus multipliers")):
+                                  city: str = Query("san_francisco", description="City for bonus multipliers"),
+                                  current_user: str = Depends(get_current_user)):
     """Earn Recoins for verified sorting activity."""
     from models.wallet import earn_recoins
 
@@ -658,15 +689,15 @@ async def earn_recoins_endpoint(user_id: str = Query(..., description="User ID")
     if material not in valid_materials:
         raise HTTPException(status_code=400, detail="Invalid material type")
 
-    result = earn_recoins(user_id, amount=amount, material=material, city=city)
+    result = earn_recoins(current_user, amount=amount, material=material, city=city)
     if "error" in result:
         raise HTTPException(status_code=400, detail=result["error"])
     return result
 
 
 @app.post("/wallet/spend")
-async def spend_recoins_endpoint(user_id: str = Query(..., description="User ID"),
-                                   deal_key: str = Query("target", description="Partner deal key")):
+async def spend_recoins_endpoint(deal_key: str = Query("target", description="Partner deal key"),
+                                   current_user: str = Depends(get_current_user)):
     """Spend Recoins on partner discounts."""
     from models.wallet import spend_recoins, PARTNER_DEALS
 
@@ -674,7 +705,7 @@ async def spend_recoins_endpoint(user_id: str = Query(..., description="User ID"
     if deal_key not in PARTNER_DEALS:
         raise HTTPException(status_code=400, detail="Invalid deal key")
 
-    result = spend_recoins(user_id, deal_key=deal_key)
+    result = spend_recoins(current_user, deal_key=deal_key)
     if "error" in result:
         raise HTTPException(status_code=400, detail=result["error"])
     return result
