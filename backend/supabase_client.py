@@ -1,12 +1,20 @@
 """Supabase client for SortSage - replaces in-memory knowledge store"""
 import os
+import sys
 from supabase import create_client, Client
 from typing import Dict, Any, List, Optional
 from datetime import datetime
 
 # Supabase configuration from environment variables
-SUPABASE_URL = os.getenv("SUPABASE_URL", "https://your-project.supabase.co")
-SUPABASE_KEY = os.getenv("SUPABASE_ANON_KEY", "your-anon-key")
+# Production deployment requires these to be set via .env
+SUPABASE_URL = os.getenv("SUPABASE_URL")
+SUPABASE_KEY = os.getenv("SUPABASE_ANON_KEY")
+
+if not SUPABASE_URL or not SUPABASE_KEY:
+    print("WARNING: SUPABASE_URL and SUPABASE_ANON_KEY must be set via environment variables for production.")
+    print("Using demo defaults for development only.")
+    SUPABASE_URL = SUPABASE_URL or "https://demo.supabase.co"
+    SUPABASE_KEY = SUPABASE_KEY or "demo-key-only"
 
 # Create Supabase client
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)

@@ -172,10 +172,26 @@ async def analyze_image(request: AnalyzeRequest):
     Uses computer vision model for material classification,
     then queries municipal rules from Supabase database.
     """
+    MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB limit
+
     try:
         # Read and preprocess the uploaded image
         file = request.file
+
+        # Validate file extension
+        if not file.filename:
+            raise HTTPException(status_code=400, detail="No file provided")
+
+        allowed_extensions = {'.jpg', '.jpeg', '.png', '.webp'}
+        import os
+        ext = os.path.splitext(file.filename.lower())[1]
+        if ext not in allowed_extensions:
+            raise HTTPException(status_code=400, detail=f"File type {ext} not allowed. Use: {allowed_extensions}")
+
+        # Check content length from headers (if available) or read with limit
         contents = await file.read()
+        if len(contents) > MAX_FILE_SIZE:
+            raise HTTPException(status_code=400, detail="File too large. Maximum size is 10MB")
 
         # Convert to PIL Image for CV model
         from PIL import Image
@@ -326,7 +342,7 @@ async def analyze_image(request: AnalyzeRequest):
 
     except Exception as e:
         print(f"Error in /analyze: {e}")
-        raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Analysis failed: An internal error occurred")
 
 
 @app.post("/ask")
@@ -450,7 +466,7 @@ async def ask_question(request: AskRequest):
 
     except Exception as e:
         print(f"Error in /ask: {e}")
-        raise HTTPException(status_code=500, detail=f"Question failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Question failed: An internal error occurred")
 
 
 @app.post("/feedback")
@@ -483,7 +499,7 @@ async def submit_feedback_endpoint(feedback: FeedbackRequest):
 
     except Exception as e:
         print(f"Error submitting feedback: {e}")
-        raise HTTPException(status_code=500, detail=f"Feedback submission failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Feedback submission failed: An internal error occurred")
 
 
 async def _extract_city_rules_from_question(question: str, city: str) -> Optional[Dict[str, Any]]:
@@ -631,11 +647,17 @@ async def get_wallet(user_id: str):
 
 @app.post("/wallet/earn")
 async def earn_recoins_endpoint(user_id: str = Query(..., description="User ID"),
-                                  amount: float = Query(10.0, gt=0, description="Amount to earn"),
+                                  amount: float = Query(10.0, gt=0, le=1000, description="Amount to earn (max 1000)"),
                                   material: str = Query("plastic_1", description="Material type"),
                                   city: str = Query("san_francisco", description="City for bonus multipliers")):
     """Earn Recoins for verified sorting activity."""
     from models.wallet import earn_recoins
+
+    # Validation for material type
+    valid_materials = ["plastic_1", "plastic_2", "plastic_5", "plastic_7", "metal", "organic"]
+    if material not in valid_materials:
+        raise HTTPException(status_code=400, detail="Invalid material type")
+
     result = earn_recoins(user_id, amount=amount, material=material, city=city)
     if "error" in result:
         raise HTTPException(status_code=400, detail=result["error"])
@@ -646,7 +668,12 @@ async def earn_recoins_endpoint(user_id: str = Query(..., description="User ID")
 async def spend_recoins_endpoint(user_id: str = Query(..., description="User ID"),
                                    deal_key: str = Query("target", description="Partner deal key")):
     """Spend Recoins on partner discounts."""
-    from models.wallet import spend_recoins
+    from models.wallet import spend_recoins, PARTNER_DEALS
+
+    # Validate deal key
+    if deal_key not in PARTNER_DEALS:
+        raise HTTPException(status_code=400, detail="Invalid deal key")
+
     result = spend_recoins(user_id, deal_key=deal_key)
     if "error" in result:
         raise HTTPException(status_code=400, detail=result["error"])
