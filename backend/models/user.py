@@ -31,6 +31,9 @@ class User:
 # In-memory user store (production: Supabase Auth + PostgreSQL)
 _users: Dict[str, User] = {}
 
+# Allowed fields that users can update - prevents Mass Assignment / Authorization Bypass
+ALLOWED_FIELDS = {"name", "preferences", "location"}
+
 def create_user(email: str, name: Optional[str] = None) -> User:
     """Create new user record"""
     user_id = str(uuid.uuid4())
@@ -55,13 +58,16 @@ def get_user_by_email(email: str) -> Optional[User]:
     return None
 
 def update_user(user_id: str, updates: Dict[str, Any]) -> Optional[User]:
-    """Update user record"""
+    """Update user record - only allows safe fields
+    FIX: Restricts updates to a safe allowlist of user-editable fields.
+    """
     user = _users.get(user_id)
     if not user:
         return None
 
     for key, value in updates.items():
-        if hasattr(user, key) and key != "user_id":
+        # FIX: Only allow safe fields - prevents Mass Assignment / Authorization Bypass
+        if key in ALLOWED_FIELDS and hasattr(user, key):
             setattr(user, key, value)
 
     user.last_login = datetime.now().isoformat()

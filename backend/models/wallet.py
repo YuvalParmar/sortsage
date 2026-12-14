@@ -1,24 +1,8 @@
-<<<<<<< HEAD
 """User Wallet & Rewards System - Autonomous Growth Engine"""
 
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Dict, Any, Optional
-=======
-"""User Wallet & Rewards System - Engine of Viral Growth
-
-AUTONOMOUS GROWTH MECHANISM:
-1. Users earn "Recoins" for correct sorting
-2. Recoins unlock partner discounts (real value)
-3. Users become advocates to help friends save money
-4. Network effects: more users = better data = better rewards
-
-This creates a self-sustaining ecosystem that grows WITHOUT marketing budget.
-"""
-from datetime import datetime
-from typing import Dict, Any, Optional
-from dataclasses import dataclass, field
->>>>>>> ff055aeae4e3dca9e5655e5fb3862aadb6dc96ce
 from collections import defaultdict
 import uuid
 
@@ -28,11 +12,7 @@ class Transaction:
     user_id: str
     amount: float
     type: str  # 'earned', 'spent', 'bonus'
-<<<<<<< HEAD
     reference: str
-=======
-    reference: str  # What they sorted or action taken
->>>>>>> ff055aeae4e3dca9e5655e5fb3862aadb6dc96ce
     timestamp: str
     description: str = ""
 
@@ -76,7 +56,6 @@ def earn_recoins(user_id: str, amount: float, material: str, city: str) -> Dict[
     """Earn recoins for correct sorting - the viral hook"""
     wallet = create_or_get_wallet(user_id)
 
-<<<<<<< HEAD
     # More valuable for materials that are usually rejected
     bonus_multipliers = {
         "plastic_7": 3.0,
@@ -84,22 +63,17 @@ def earn_recoins(user_id: str, amount: float, material: str, city: str) -> Dict[
         "plastic_1": 0.5,
         "metal": 1.5,
         "organic": 1.0
-=======
-    # More valuable for materials that are usually rejected (creates user success)
-    bonus_multipliers = {
-        "plastic_7": 3.0,  # Often rejected = high value
-        "plastic_5": 2.0,  # Often rejected = high value
-        "plastic_1": 0.5,  # Usually accepted = lower value
-        "metal": 1.5,      # Always valuable
-        "organic": 1.0     # Standard
->>>>>>> ff055aeae4e3dca9e5655e5fb3862aadb6dc96ce
     }
 
     multiplier = 1.0
     for key, mult in bonus_multipliers.items():
-        if key in f"{material}_{city}":
+        if key == material:  # FIX: Strict equality instead of substring matching
             multiplier = mult
             break
+
+    # FIX: Validate amount is positive
+    if amount <= 0:
+        return {"error": "Amount must be positive"}
 
     final_amount = amount * multiplier
     wallet.balance += final_amount
@@ -127,6 +101,10 @@ def spend_recoins(user_id: str, deal_key: str, quantity: float = 1) -> Dict[str,
     """Spend recoins on partner deals"""
     if deal_key not in PARTNER_DEALS:
         return {"error": "Invalid deal"}
+
+    # FIX: Validate quantity is positive
+    if quantity <= 0:
+        return {"error": "Invalid quantity"}
 
     deal = PARTNER_DEALS[deal_key]
     cost = deal["discount"] * quantity
