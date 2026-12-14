@@ -1,0 +1,50 @@
+SortSage Demo Script (2:45 target)
+==================================
+
+[SCENE 1: Problem - 0:00-0:25]
+- Visual: Person at recycling bin, confused; split screen of apps giving conflicting advice
+- Text: "THE PROBLEM - Conflicting recycling advice everywhere"
+- Text: "Wrong sorting = contaminated batches = everything to landfill"
+
+[SCENE 2: Solution - 0:25-0:40]
+- Visual: Animated agents (Plastic, Metal, Organic) connecting to central hub
+- Text: "OUR SOLUTION - Multi-Agent AI"
+- Text: "Specialist agents coordinate expert answers"
+
+[SCENE 3: Frontend Demo - 0:40-1:20]
+- Visual: Screen recording
+  1. Open SortSage web app
+  2. Select city: San Francisco
+  3. Upload yogurt container image
+  4. Result appears:
+     - "Material: Plastic, HDPE (Polymer #2)"
+     - "ACCEPTED in San Francisco"
+     - "Process: Reprocessed into milk jugs"
+     - "Confidence: 85%"
+
+[SCENE 4: Natural Language - 1:20-1:45]
+- Visual: Screen recording
+  1. Ask: "Can I recycle an aluminum can in New York?"
+  2. Result:
+     - "Metal Agent consulted"
+     - "Accepted in New York: YES"
+     - "Process: Melted and recycled"
+
+[SCENE 5: Impact - 1:45-2:10]
+- Visual: Infographic
+- Text: "1,000,000 users sorting correctly = millions of lbs diverted"
+- Text: "Correct sorting reduces contamination by 15-25%"
+
+[SCENE 6: Why Us - 2:10-2:30]
+- Visual: Comparison table
+  Other apps        | SortSage
+  Static databases  | AGENTIC KNOWLEDGE
+  Conflicting info  | CONFIDENCE + SOURCES
+  No feedback loop  | LEARNS FROM CORRECTIONS
+
+[SCENE 7: CTA - 2:30-2:45]
+- Visual: End screen with logo
+- Text: "SortSage - Ask anything about recycling. Get expert answers."
+- Text: repo + demo URLs
+
+Total Duration: 2:45
