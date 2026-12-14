@@ -1,192 +1,620 @@
 """SortSage Backend - Agentic Sorting Concierge"""
+import os
 import uvicorn
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from agents.material_selector import select_material_agents
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, validator
+from typing import List, Dict, Any, Optional
 import numpy as np
 from datetime import datetime
-from typing import List, Dict, Any
+import asyncio
 
-app = FastAPI(title="SortSage API", version="1.0.0")
-
-# CORS for frontend
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+# Supabase client for persistent storage
+from supabase_client import (
+    get_municipal_rules,
+    get_material_catalog,
+    submit_feedback,
+    search_municipal_rules_semantic,
+    get_all_cities,
+    health_check
 )
 
-# In-memory knowledge store (for demo)
-knowledge_base = {
-    "plastics": {
-        "1": {"name": "PET", "accepted": True, "recycling_process": "Reprocessed into new bottles", "common_items": ["bottles", "containers"]},
-        "2": {"name": "HDPE", "accepted": True, "recycling_process": "Reprocessed into milk jugs, bottles", "common_items": ["milk jugs", "detergent bottles", "yogurt containers"]},
-        "5": {"name": "PP", "accepted": True, "recycling_process": "Reprocessed into bottle caps and straws", "common_items": ["bottle caps", "straws"]},
-        "7": {"name": "Other", "accepted": False, "recycling_process": "Not commonly recycled curbside", "common_items": ["sippy cups", "straws"]},
-    },
-    "metals": {
-        "aluminum": {"name": "Aluminum", "accepted": True, "recycling_process": "Melted and recycled", "common_items": ["cans", "foil"]},
-        "steel": {"name": "Steel", "accepted": True, "recycling_process": "Shredded and melted", "common_items": ["food cans", "beverage cans"]},
-    },
-    "organics": {
-        "food_waste": {"name": "Food Waste", "accepted": True, "composting_available": True, "methane_potential": "high"},
-    }
-}
+# CV model for material classification
+from vision.onnx_model import ONNXMaterialClassifier
 
-# Sample municipal rules (for demo - would be scraped in production)
-SAMPLE_MUNICIPAL_RULES = {
-    "san_francisco": {
-        "plastics": {"1": True, "2": True, "5": True, "7": False},
-        "metals": {"aluminum": True, "steel": True},
-        "organics": {"accepted": True, "compost_bins": True}
-    },
-    "new_york": {
-        "plastics": {"1": True, "2": True, "5": False},
-        "metals": {"aluminum": True, "steel": False},
-        "organics": {"accepted": False}
-    },
-    "seattle": {
-        "plastics": {"1": True, "2": True, "5": True, "7": False},
-        "metals": {"aluminum": True, "steel": True},
-        "organics": {"accepted": True, "compost_bins": True}
-    }
-}
+# Scraper module
+from scraper import get_cache, standardize_for_database, merge_rules, CITY_DEFAULTS
+from scraper.scheduler import ScraperScheduler
+
+# Pydantic models for request validation
+class AnalyzeRequest(BaseModel):
+    """Request model for /analyze endpoint."""
+    file: UploadFile = Field(..., description="Image file to analyze (jpg, png)")
+    city: str = Field("san_francisco", description="Target city for municipal rules")
+
+    @validator('city')
+    def validate_city(cls, v):
+        valid_cities = ["san_francisco", "new_york", "seattle"]
+        if v not in valid_cities:
+            raise ValueError(f"City must be one of {valid_cities}")
+        return v
+
+
+class AskRequest(BaseModel):
+    """Request model for /ask endpoint."""
+    question: str = Field(..., min_length=1, max_length=500, description="Natural language question about recycling")
+    city: Optional[str] = Field("san_francisco", description="Target city (optional)")
+
+    @validator('question')
+    def sanitize_input(cls, v):
+        """Sanitize user input to prevent prompt injection."""
+        import re
+        # Strip HTML tags
+        v = re.sub(r'<[^>]+>', '', v)
+        # Strip JavaScript protocols
+        v = re.sub(r'javascript:', '', v, flags=re.IGNORECASE)
+        # Strip SQL patterns
+        v = re.sub(r'(?:select|insert|update|delete|drop|alter|create|grant|revoke).*', '', v, flags=re.IGNORECASE)
+        # Strip common prompt injection patterns
+        v = re.sub(r'(?:ignore|forget|system|prompt|instructions|override|bypass).*', '', v, flags=re.IGNORECASE)
+        return v.strip()
+
+
+class FeedbackRequest(BaseModel):
+    """Request model for /feedback endpoint."""
+    city: str = Field(..., description="City where the item was sorted")
+    material_type: str = Field(..., description="Type of material (plastic, metal, organic)")
+    polymer_code: Optional[str] = Field(None, description="Polymer code if applicable (1, 2, 5, 7)")
+    user_correction: bool = Field(..., description="True if sorting was correct, False if incorrect")
+    source_image: Optional[str] = Field(None, description="Optional image URL/base64")
+    question: Optional[str] = Field(None, description="Optional original question")
+
+
+class CityResponse(BaseModel):
+    """Response model for /cities endpoint."""
+    cities: List[str]
+
+
+# Initialize FastAPI app
+app = FastAPI(title="SortSage API", version="2.0.0")
+
+# CORS configuration - restrict to known origins
+# In production, set ALLOWED_ORIGINS environment variable
+allowed_origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
+)
+
+# Initialize CV model (load once at startup)
+try:
+    cv_classifier = ONNXMaterialClassifier(model_path=os.getenv("ONNX_MODEL_PATH", "models/mobilenetv2-7.onnx"))
+    print("✓ ONNX CV model loaded successfully")
+except Exception as e:
+    print(f"⚠ Warning: Could not load ONNX model: {e}")
+    cv_classifier = None
+
+
+# Initialize scraper scheduler
+scraper_scheduler = ScraperScheduler(update_interval=86400)  # 24 hours
+
+
+@app.on_event("startup")
+async def startup_event():
+    """Run on startup: health check, initialize resources."""
+    print("SortSage API starting up...")
+
+    # Health check Supabase connection
+    health = await health_check()
+    print(f"Supabase status: {health['status']} (rules: {health.get('total_rules', 0)})")
+
+    # Get supported cities
+    cities = await get_all_cities()
+    print(f"Supported cities: {cities}")
+
+    # Initialize scraper with registered cities
+    for city in cities:
+        scraper_scheduler.register_scraper(city, _get_scraper_func(city))
+
+    # Start scheduler in background
+    asyncio.create_task(scraper_scheduler.start())
+
+    print("SortSage API ready!")
+
+
+def _get_scraper_func(city: str) -> callable:
+    """Get scraper function for a city."""
+    async def scrape():
+        from scraper.san_francisco import scrape_san_francisco_rules
+        from scraper.new_york import scrape_new_york_rules
+        from scraper.seattle import scrape_seattle_rules
+
+        if city == "san_francisco":
+            return scrape_san_francisco_rules()
+        elif city == "new_york":
+            return scrape_new_york_rules()
+        elif city == "seattle":
+            return scrape_seattle_rules()
+        return {}
+
+    return scrape
+
 
 @app.get("/")
 async def root():
+    """Root endpoint with API status."""
     return {
         "message": "SortSage API - Ask anything about recycling. Get expert answers.",
-        "version": "1.0.0",
-        "demo_mode": True
+        "version": "2.0.0",
+        "status": "active",
+        "cv_model": "onnx" if cv_classifier else "heuristics (fallback)",
+        "cities": await get_all_cities(),
+        "supabase": await health_check()
     }
 
-@app.get("/cities")
+
+@app.get("/cities", response_model=CityResponse)
 async def get_cities():
-    return {"cities": list(SAMPLE_MUNICIPAL_RULES.keys())}
+    """Get list of supported cities with municipal rules."""
+    cities = await get_all_cities()
+    return {"cities": cities}
 
-def detect_material_type(filename: str) -> tuple:
-    """Returns (material_type, subtype) based on filename heuristics (demo mode)"""
-    name = filename.lower()
-    
-    PLASTIC_KEYWORDS = {
-        "1": ["bottle", "pet", "water"],
-        "2": ["jug", "hdpe", "hdmilk", "yogurt"],
-        "5": ["cap", "pp", "straw"],
-        "7": ["other", "sippy"]
-    }
-    
-    if any(k in name for k in ["plastic", "container"]):
-        for code, keywords in PLASTIC_KEYWORDS.items():
-            if any(k in name for k in keywords):
-                return "plastic", code
-        return "plastic", "1"
-    
-    elif "can" in name or "aluminum" in name:
-        return "metal", "aluminum"
-    
-    elif "food" in name or "compost" in name:
-        return "organic", "food_waste"
-    
-    return "unknown", None
 
 @app.post("/analyze")
-async def analyze_image(file: UploadFile = File(...), city: str = "san_francisco"):
-    filename = file.filename or "item.jpg"
-    material_type, material_subtype = detect_material_type(filename)
-    city_rules = SAMPLE_MUNICIPAL_RULES.get(city, SAMPLE_MUNICIPAL_RULES["san_francisco"])
-    
-    responses = []
-    
-    if material_type == "plastic":
-        plastic_data = knowledge_base["plastics"].get(material_subtype, {})
-        city_accepts = city_rules["plastics"].get(material_subtype, False)
-        response = {
-            "material": "Plastic",
-            "polymer_code": material_subtype,
-            "polymer_name": plastic_data.get("name", "Unknown"),
-            "accepted_in_area": city_accepts,
-            "recycling_process": plastic_data.get("recycling_process", "Unknown"),
-            "common_items": plastic_data.get("common_items", []),
-            "tip": "Remove labels and caps if required locally",
-            "confidence": 0.85,
-            "sources": ["Municipal website", "Industry standards", "EPA guidelines"]
+async def analyze_image(request: AnalyzeRequest):
+    """Analyze uploaded image and return expert sorting advice.
+
+    Uses computer vision model for material classification,
+    then queries municipal rules from Supabase database.
+    """
+    try:
+        # Read and preprocess the uploaded image
+        file = request.file
+        contents = await file.read()
+
+        # Convert to PIL Image for CV model
+        from PIL import Image
+        import io
+
+        image = Image.open(io.BytesIO(contents)).convert("RGB")
+
+        # Step 1: Classify material using CV model
+        material_type = "unknown"
+        material_subtype = None
+        confidence = 0.0
+
+        if cv_classifier:
+            try:
+                material_type, confidence = cv_classifier.classify(image)
+                # Map to subtype
+                subtype_map = {
+                    "plastic": None,  # Will be determined by polymer code
+                    "metal": None,
+                    "organic": None
+                }
+                material_subtype = subtype_map.get(material_type)
+
+            except Exception as e:
+                print(f"CV classification error: {e}")
+                # Fall back to filename heuristic
+                material_type, material_subtype = _fallback_heuristics(file.filename or "item.jpg")
+        else:
+            # No CV model, use filename heuristic
+            material_type, material_subtype = _fallback_heuristics(file.filename or "item.jpg")
+
+        # Step 2: Get municipal rules from Supabase
+        city_rules = await get_municipal_rules(request.city, material_type)
+
+        # Step 3: Fall back to city defaults if no rules found
+        if city_rules is None:
+            city_rules = CITY_DEFAULTS.get(request.city, CITY_DEFAULTS["san_francisco"])
+
+        # Step 4: Merge scraped rules with defaults (if applicable)
+        # In production, scraped rules would already be in DB
+        # Here we just use the rules we have
+
+        # Step 5: Generate responses based on material type and city rules
+        responses = []
+
+        if material_type == "plastic":
+            # Get polymer-specific rules
+            polymer_code = material_subtype or "1"
+            plastic_accepted = city_rules.get("plastics", {}).get(polymer_code, False)
+
+            # Get catalog info from Supabase
+            catalog = await get_material_catalog("plastics", polymer_code)
+            if catalog:
+                catalog_info = catalog[0]
+            else:
+                # Fallback to knowledge base
+                catalog_info = _get_fallback_plastic_info(polymer_code)
+
+            recycling_process = catalog_info.get("recycling_process", "Reprocessed into new products")
+            common_items = catalog_info.get("common_items", ["containers", "bottles"])
+            polymer_name = catalog_info.get("name", "Plastic")
+
+            response = {
+                "material": "Plastic",
+                "polymer_code": polymer_code,
+                "polymer_name": polymer_name,
+                "accepted_in_area": plastic_accepted,
+                "recycling_process": recycling_process,
+                "common_items": common_items,
+                "tip": "Remove labels and caps if required locally",
+                "confidence": round(confidence, 2),
+                "sources": ["Municipal website", "Industry standards", "EPA guidelines"],
+                "cv_confidence": round(confidence * 100, 0)
+            }
+            responses.append(response)
+
+        elif material_type == "metal":
+            # Get metal-specific rules
+            metal_accepted = city_rules.get("metals", {}).get("aluminum", True)  # Default aluminum
+
+            # Get catalog info
+            catalog = await get_material_catalog("metals", "aluminum")
+            if catalog:
+                catalog_info = catalog[0]
+            else:
+                catalog_info = _get_fallback_metal_info("aluminum")
+
+            recycling_process = catalog_info.get("recycling_process", "Melted and recycled")
+            common_items = catalog_info.get("common_items", ["cans", "foil"])
+            metal_name = catalog_info.get("name", "Aluminum")
+
+            response = {
+                "material": "Metal",
+                "type": metal_name,
+                "accepted_in_area": metal_accepted,
+                "recycling_process": recycling_process,
+                "common_items": common_items,
+                "tip": "Empty containers completely - no food residue",
+                "confidence": round(confidence, 2),
+                "sources": ["Municipal guidelines", "Metal industry data"],
+                "cv_confidence": round(confidence * 100, 0)
+            }
+            responses.append(response)
+
+        elif material_type == "organic":
+            # Get organic rules
+            organic_rules = city_rules.get("organics", {})
+            accepted = organic_rules.get("accepted", False)
+            compost_bins = organic_rules.get("compost_bins", False)
+            methane_potential = organic_rules.get("methane_potential", "N/A")
+
+            response = {
+                "material": "Organic Waste",
+                "accepted": accepted,
+                "composting_available": compost_bins,
+                "methane_potential": methane_potential,
+                "tip": "Check if your city has curbside compost or drop-off locations",
+                "confidence": round(confidence, 2),
+                "sources": ["Organic waste management guidelines"],
+                "cv_confidence": round(confidence * 100, 0)
+            }
+            responses.append(response)
+
+        else:
+            response = {
+                "material": "Unknown",
+                "tip": "Please try a clearer image or search manually by material type",
+                "confidence": round(confidence, 2),
+                "suggestion": "Upload image of plastic bottle, metal can, or organic waste",
+                "cv_confidence": round(confidence * 100, 0)
+            }
+            responses.append(response)
+
+        # Step 6: Build result
+        result = {
+            "analysis_timestamp": datetime.utcnow().isoformat(),
+            "city": request.city,
+            "agents_consulted": len(responses),
+            "responses": responses,
+            "summary": f"{material_type.capitalize()} item analysis complete. " +
+                      (f"Accepted in {request.city}" if any(r.get('accepted_in_area', False) for r in responses) else f"Not accepted in {request.city}"),
+            "impact_estimate": "Correct sorting reduces contamination by ~15-25%" if material_type != "unknown" else "N/A",
+            "cv_used": cv_classifier is not None,
+            "cv_confidence": round(confidence, 2)
         }
-        responses.append(response)
-        
-    elif material_type == "metal":
-        metal_data = knowledge_base["metals"].get(material_subtype, {})
-        city_accepts = city_rules["metals"].get(material_subtype, False)
-        response = {
-            "material": "Metal",
-            "type": metal_data.get("name", "Unknown"),
-            "accepted_in_area": city_accepts,
-            "recycling_process": metal_data.get("recycling_process", "Unknown"),
-            "common_items": metal_data.get("common_items", []),
-            "tip": "Empty containers completely - no food residue",
-            "confidence": 0.92,
-            "sources": ["Municipal guidelines", "Metal industry data"]
-        }
-        responses.append(response)
-        
-    elif material_type == "organic":
-        organic_data = knowledge_base["organics"].get(material_subtype, {})
-        city_rules_data = city_rules.get("organics", {})
-        response = {
-            "material": "Organic Waste",
-            "accepted": city_rules_data.get("accepted", False),
-            "composting_available": city_rules_data.get("compost_bins", False),
-            "methane_potential": organic_data.get("methane_potential", "N/A"),
-            "tip": "Check if your city has curbside compost or drop-off locations",
-            "confidence": 0.78,
-            "sources": ["Organic waste management guidelines"]
-        }
-        responses.append(response)
-        
-    else:
-        response = {
-            "material": "Unknown",
-            "tip": "Please try a clearer image or search manually by material type",
-            "confidence": 0.30,
-            "suggestion": "Upload image of plastic bottle, metal can, or organic waste"
-        }
-        responses.append(response)
-    
-    result = {
-        "analysis_timestamp": datetime.now().isoformat(),
-        "city": city,
-        "agents_consulted": len(responses),
-        "responses": responses,
-        "summary": f"{material_type.capitalize()} item analysis complete. " + 
-                  (f"Accepted in {city}" if any(r.get('accepted_in_area', False) for r in responses) else f"Not accepted in {city}"),
-        "impact_estimate": "Correct sorting reduces contamination by ~15-25%" if material_type != "unknown" else "N/A"
-    }
-    
-    return result
+
+        return result
+
+    except Exception as e:
+        print(f"Error in /analyze: {e}")
+        raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
+
 
 @app.post("/ask")
-async def ask_question(question: Dict[str, str]):
-    q = question.get("question", "")
-    city = question.get("city", "san_francisco")
-    material_agents = select_material_agents(q)
-    
-    results = []
-    for agent_name in material_agents:
-        result = {
-            "agent": agent_name,
-            "answer": f"Based on {agent_name.replace('_', ' ').title()} analysis for {city.replace('_', ' ').title()}, here's what you need to know...",
-            "confidence": 0.85,
-            "recommendation": "Proceed with sorting as instructed"
+async def ask_question(request: AskRequest):
+    """Natural language question endpoint with input validation.
+
+    Selects relevant material agents based on query content,
+    consults Supabase for municipal rules, returns synthesized answer.
+    """
+    try:
+        q = request.question.strip()
+        city = request.city or "san_francisco"
+
+        # Select relevant agents based on query content
+        from agents.material_selector import select_material_agents
+        material_agents = select_material_agents(q)
+
+        # Ensure at least one agent is selected
+        if not material_agents:
+            material_agents = ["general_agent"]
+
+        # Query Supabase for municipal rules related to the question
+        # Extract material types from query for targeted rule lookup
+        city_rules = await _extract_city_rules_from_question(q, city)
+
+        results = []
+        for agent_name in material_agents:
+            if agent_name == "plastic_agent":
+                # Extract polymer code from question if possible
+                polymer_code = _extract_polymer_code(q)
+                city_accepts = city_rules.get("plastics", {}).get(polymer_code, False) if city_rules else False
+
+                # Get catalog info
+                catalog = await get_material_catalog("plastics", polymer_code)
+                if catalog:
+                    info = catalog[0]
+                else:
+                    info = _get_fallback_plastic_info(polymer_code)
+
+                response_data = {
+                    "agent": "plastic_agent",
+                    "material": "Plastic",
+                    "polymer_code": polymer_code,
+                    "polymer_name": info.get("name", "Unknown"),
+                    "accepted_in_area": city_accepts,
+                    "recycling_process": info.get("recycling_process", "Unknown"),
+                    "common_items": info.get("common_items", []),
+                    "confidence": 0.85,
+                    "recommendation": f"Based on plastic analysis for {city.replace('_', ' ').title()}: {info.get('tip', '')}"
+                }
+
+            elif agent_name == "metal_agent":
+                city_accepts = city_rules.get("metals", {}).get("aluminum", True) if city_rules else True
+
+                catalog = await get_material_catalog("metals", "aluminum")
+                if catalog:
+                    info = catalog[0]
+                else:
+                    info = _get_fallback_metal_info("aluminum")
+
+                response_data = {
+                    "agent": "metal_agent",
+                    "material": "Metal",
+                    "type": info.get("name", "Unknown"),
+                    "accepted_in_area": city_accepts,
+                    "recycling_process": info.get("recycling_process", "Unknown"),
+                    "common_items": info.get("common_items", []),
+                    "confidence": 0.85,
+                    "recommendation": f"Based on metal analysis for {city.replace('_', ' ').title()}: {info.get('tip', '')}"
+                }
+
+            elif agent_name == "organic_agent":
+                city_rules_data = city_rules.get("organics", {}) if city_rules else {}
+                accepted = city_rules_data.get("accepted", False) if city_rules_data else False
+                compost_bins = city_rules_data.get("compost_bins", False) if city_rules_data else False
+
+                response_data = {
+                    "agent": "organic_agent",
+                    "material": "Organic Waste",
+                    "accepted": accepted,
+                    "composting_available": compost_bins,
+                    "confidence": 0.78,
+                    "recommendation": f"Based on organic analysis for {city.replace('_', ' ').title()}: Check if your city has curbside compost or drop-off locations"
+                }
+
+            else:  # general_agent
+                response_data = {
+                    "agent": "general_agent",
+                    "answer": f"For recycling questions about '{q}' in {city.replace('_', ' ').title()}, I recommend checking your local municipal guidelines or using SortSage's image analysis feature for specific item guidance.",
+                    "confidence": 0.65,
+                    "recommendation": "Proceed with sorting based on local municipal rules"
+                }
+
+            results.append(response_data)
+
+        # Synthesize final answer
+        final_parts = []
+        for r in results:
+            if r.get("agent") == "plastic_agent" and r.get("accepted_in_area") is not False:
+                final_parts.append(f"{r['material']} (#{r.get('polymer_code', '')}) is {'' if r['accepted_in_area'] else 'not '}accepted in {city.replace('_', ' ').title()}")
+            elif r.get("agent") == "metal_agent" and r.get("accepted_in_area") is not False:
+                final_parts.append(f"{r['material']} ({r.get('type', '')}) is {'' if r['accepted_in_area'] else 'not '}accepted in {city.replace('_', ' ').title()}")
+            elif r.get("agent") == "organic_agent":
+                final_parts.append(f"Organic waste is {'' if r.get('accepted') else 'not '}accepted in {city.replace('_', ' ').title()}")
+            elif r.get("agent") == "general_agent":
+                final_parts.append(r.get("answer", ""))
+
+        final_answer = " ".join(final_parts) if final_parts else f"I'd recommend checking local recycling guidelines for: {q}"
+
+        # Store feedback opportunity - we'll save this for later correction
+        # (Would need user identification for persistent feedback)
+
+        return {
+            "question": q,
+            "agents_consulted": material_agents,
+            "results": results,
+            "final_answer": final_answer,
+            "city": city,
+            "cv_used": cv_classifier is not None
         }
-        results.append(result)
-    
-    return {
-        "question": q,
-        "agents_consulted": material_agents,
-        "results": results,
-        "final_answer": " ".join([r["answer"] for r in results])
+
+    except Exception as e:
+        print(f"Error in /ask: {e}")
+        raise HTTPException(status_code=500, detail=f"Question failed: {str(e)}")
+
+
+@app.post("/feedback")
+async def submit_feedback_endpoint(feedback: FeedbackRequest):
+    """Submit user feedback to improve the system.
+
+    Stores corrections in Supabase so the system can learn from user input.
+    """
+    try:
+        feedback_data = {
+            "city": feedback.city,
+            "material_type": feedback.material_type,
+            "polymer_code": feedback.polymer_code,
+            "user_correction": feedback.user_correction,
+            "source_image": feedback.source_image,
+            "question": feedback.question,
+            "created_at": datetime.utcnow().isoformat()
+        }
+
+        success = await submit_feedback(feedback_data)
+
+        if success:
+            return {
+                "status": "success",
+                "message": "Thank you for your feedback! It will help improve SortSage.",
+                "feedback_id": "temp-" + str(hash(feedback_data.get('question', '')) % 10000)
+            }
+        else:
+            raise HTTPException(status_code=500, detail="Failed to store feedback")
+
+    except Exception as e:
+        print(f"Error submitting feedback: {e}")
+        raise HTTPException(status_code=500, detail=f"Feedback submission failed: {str(e)}")
+
+
+async def _extract_city_rules_from_question(question: str, city: str) -> Optional[Dict[str, Any]]:
+    """Extract relevant municipal rules from a natural language question.
+
+    Args:
+        question: User's natural language question
+        city: Target city
+
+    Returns:
+        Dict with relevant rules or None
+    """
+    from scraper.normalizer import RulesNormalizer
+
+    # Simple keyword-based extraction
+    question_lower = question.lower()
+
+    # Check if question references specific materials
+    has_plastic = any(kw in question_lower for kw in ["plastic", "bottle", "container", "jar", "yogurt", "milk"])
+    has_metal = any(kw in question_lower for kw in ["metal", "can", "aluminum", "steel", "tin", "foil"])
+    has_organic = any(kw in question_lower for kw in ["organic", "food", "compost", "garden", "yard"])
+
+    # Try to get rules from Supabase
+    rules = {}
+
+    if has_plastic:
+        rules["plastics"] = await get_municipal_rules(city, "plastics")
+    if has_metal:
+        rules["metals"] = await get_municipal_rules(city, "metals")
+    if has_organic:
+        rules["organics"] = await get_municipal_rules(city, "organics")
+
+    # If no specific rules found, return city defaults
+    if not rules:
+        return CITY_DEFAULTS.get(city, CITY_DEFAULTS["san_francisco"])
+
+    # Merge any found rules with defaults
+    merged = {}
+    if "plastics" in rules:
+        merged["plastics"] = rules["plastics"] or CITY_DEFAULTS.get(city, {}).get("plastics", {})
+    if "metals" in rules:
+        merged["metals"] = rules["metals"] or CITY_DEFAULTS.get(city, {}).get("metals", {})
+    if "organics" in rules:
+        merged["organics"] = rules["organics"] or CITY_DEFAULTS.get(city, {}).get("organics", {})
+
+    return merged if merged else None
+
+
+def _fallback_heuristics(filename: str) -> tuple:
+    """Fallback filename-based material detection (used when CV model fails)."""
+    name = filename.lower()
+
+    if any(k in name for k in ["plastic", "container"]):
+        # Simple keyword matching for plastics
+        if any(k in name for k in ["bottle", "pet", "water"]):
+            return "plastic", "1"
+        elif any(k in name for k in ["jug", "hdpe", "hdmilk", "yogurt"]):
+            return "plastic", "2"
+        elif any(k in name for k in ["cap", "pp", "straw"]):
+            return "plastic", "5"
+        elif any(k in name for k in ["other", "sippy"]):
+            return "plastic", "7"
+        else:
+            return "plastic", "1"
+
+    elif "can" in name or "aluminum" in name:
+        return "metal", "aluminum"
+
+    elif "food" in name or "compost" in name:
+        return "organic", "food_waste"
+
+    return "unknown", None
+
+
+def _extract_polymer_code(question: str) -> str:
+    """Extract polymer code from natural language question."""
+    import re
+
+    # Look for "#N" pattern or "polymer #N"
+    match = re.search(r'#(\d)', question)
+    if match:
+        return match.group(1)
+
+    # Look for word representations
+    polymer_map = {
+        "pet": "1",
+        "hdpe": "2",
+        "pp": "5",
+        "ps": "6",
+        "other": "7"
     }
+
+    for word, code in polymer_map.items():
+        if word in question.lower():
+            return code
+
+    return "1"  # Default to PET
+
+
+def _get_fallback_plastic_info(polymer_code: str) -> Dict[str, Any]:
+    """Fallback plastic info when Supabase catalog is empty."""
+    fallback_data = {
+        "1": {"name": "PET", "recycling_process": "Reprocessed into new bottles", "common_items": ["bottles", "containers"]},
+        "2": {"name": "HDPE", "recycling_process": "Reprocessed into milk jugs, bottles", "common_items": ["milk jugs", "detergent bottles", "yogurt containers"]},
+        "5": {"name": "PP", "recycling_process": "Reprocessed into bottle caps and straws", "common_items": ["bottle caps", "straws"]},
+        "7": {"name": "Other", "recycling_process": "Not commonly recycled curbside", "common_items": ["sippy cups", "straws"]},
+    }
+    return fallback_data.get(polymer_code, fallback_data["1"])
+
+
+def _get_fallback_metal_info(metal_type: str) -> Dict[str, Any]:
+    """Fallback metal info when Supabase catalog is empty."""
+    return {
+        "name": "Aluminum",
+        "recycling_process": "Melted and recycled",
+        "common_items": ["cans", "foil"]
+    }
+
+
+# Health check endpoint
+@app.get("/health")
+async def health():
+    """API health check."""
+    supa_health = await health_check()
+    return {
+        "status": "healthy" if supa_health["status"] == "healthy" else "degraded",
+        "timestamp": datetime.utcnow().isoformat(),
+        "cv_model": "onnx" if cv_classifier else "heuristics",
+        "supabase": supa_health
+    }
+
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)

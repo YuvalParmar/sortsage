@@ -1,9 +1,42 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 function App() {
   const [uploading, setUploading] = useState(false)
   const [result, setResult] = useState(null)
   const [city, setCity] = useState('san_francisco')
+  const [question, setQuestion] = useState('')
+  const [chatResult, setChatResult] = useState(null)
+  const [asking, setAsking] = useState(false)
+  const [showFeedback, setShowFeedback] = useState(false)
+
+  // Handle geolocation for city detection
+  const [hasGeolocation, setHasGeolocation] = useState(false)
+  const [detectedCity, setDetectedCity] = useState('')
+
+  useEffect(() => {
+    // Check if browser supports geolocation
+    if ('geolocation' in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const lat = position.coords.latitude
+          const lng = position.coords.longitude
+          // Simple city detection based on coordinates
+          if (lat > 32 && lat < 42 && lng > -125 && lng > -114) {
+            setDetectedCity('san_francisco')
+          } else if (lat > 40 && lng < -73) {
+            setDetectedCity('new_york')
+          } else if (lat > 47 && lng < -122) {
+            setDetectedCity('seattle')
+          }
+          setHasGeolocation(true)
+        },
+        (error) => {
+          console.log('Geolocation error:', error)
+          setHasGeolocation(true) // Still set to true to hide the prompt
+        }
+      )
+    }
+  }, [])
 
   const handleUpload = async (e) => {
     const file = e.target.files[0]
@@ -24,12 +57,64 @@ function App() {
 
       const data = await response.json()
       setResult(data)
+      setShowFeedback(true)
     } catch (error) {
       console.error('Error:', error)
       setResult({ error: 'Failed to analyze image' })
     }
 
     setUploading(false)
+  }
+
+  const handleAsk = async (e) => {
+    e.preventDefault()
+    if (!question.trim()) return
+
+    setAsking(true)
+    setChatResult(null)
+
+    try {
+      const response = await fetch('/api/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, city }),
+      })
+
+      const data = await response.json()
+      setChatResult(data)
+    } catch (error) {
+      console.error('Error:', error)
+      setChatResult({ error: 'Failed to get answer' })
+    }
+
+    setAsking(false)
+  }
+
+  const handleFeedbackSubmit = async (accepted) => {
+    if (!result) return
+
+    // Submit feedback to the backend
+    try {
+      const response = await fetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          city: city,
+          material_type: result.responses[0]?.material?.lower() || 'unknown',
+          polymer_code: result.responses[0]?.polymer_code || null,
+          user_correction: accepted,
+          source_image: null,
+          question: 'Image analysis feedback'
+        }),
+      })
+
+      const data = await response.json()
+      console.log('Feedback submitted:', data)
+    } catch (error) {
+      console.error('Feedback submission error:', error)
+    }
+
+    setShowFeedback(false)
   }
 
   const cities = ['san_francisco', 'new_york', 'seattle']
@@ -47,6 +132,17 @@ function App() {
           </p>
         </header>
 
+        {/* Geolocation banner */}
+        {hasGeolocation && detectedCity && (
+          <div className="bg-green-100 border-green-400 border-2 rounded-lg p-4 mb-6 text-green-800">
+            <p className="text-sm">
+              <strong>Location detected:</strong> {detectedCity.replace('_', ' ').title()}</p>
+            <p className="text-xs mt-1">
+              Select a different city if needed, or continue with this one.
+            </p>
+          </div>
+        )}
+
         {/* City Selector */}
         <div className="bg-white rounded-lg shadow-md p-6 mb-6">
           <h2 className="text-lg font-semibold text-gray-800 mb-4">Select Your City</h2>
@@ -61,6 +157,12 @@ function App() {
               </option>
             ))}
           </select>
+          <button
+            onClick={() => setShowFeedback(true)}
+            className="mt-2 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors text-sm"
+          >
+            Change City
+          </button>
         </div>
 
         {/* Upload Area */}
@@ -84,6 +186,71 @@ function App() {
               className="hidden"
             />
           </label>
+          {showFeedback && result && (
+            <div className="mt-4 p-4 border border-green-200 rounded-lg bg-green-50">
+              <p className="text-sm text-green-800 mb-2">
+                Was this sorting advice correct?
+              </p>
+              <div className="flex gap-4 mt-2">
+                <button
+                  onClick={() => handleFeedbackSubmit(true)}
+                  className="px-4 py-2 rounded bg-green-100 text-green-800">
+                  Yes, accepted
+                </button>
+                <button
+                  onClick={() => handleFeedbackSubmit(false)}
+                  className="px-4 py-2 rounded bg-red-100 text-red-800">
+                  No, not accepted
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Chat / Natural Language Query */}
+        <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">Ask a Question</h2>
+          <form onSubmit={handleAsk} className="flex gap-2">
+            <input
+              type="text"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="Can I recycle an aluminum can in New York?"
+              className="flex-1 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+              disabled={asking}
+            />
+            <button
+              type="submit"
+              disabled={asking}
+              className="px-4 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors"
+            >
+              {asking ? 'Thinking...' : 'Ask'}
+            </button>
+          </form>
+          {chatResult && (
+            <div className="mt-4 p-4 border border-gray-200 rounded-lg bg-gray-50">
+              {chatResult.error ? (
+                <div className="text-red-600">{chatResult.error}</div>
+              ) : (
+                <div className="space-y-2">
+                  {chatResult.agents_consulted?.map((agent) => (
+                    <div key={agent} className="flex items-center gap-2">
+                      <span className="text-xs bg-white px-2 py-1 rounded border border-gray-300">
+                        {agent.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                      </span>
+                      <span className="text-xs text-gray-500">consulted</span>
+                    </div>
+                  ))}
+                  <p className="text-sm text-gray-700 mt-2">
+                    <strong>Answer:</strong> {chatResult.final_answer}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Confidence: {chatResult.results?.[0]?.confidence ?? 0}%
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Results */}
@@ -119,6 +286,16 @@ function App() {
                         <p className="mt-2 text-xs text-gray-500">
                           Confidence: {(r.confidence * 100).toFixed(0)}%
                         </p>
+                        {r.sources && (
+                          <p className="mt-1 text-xs text-gray-400">
+                            Sources: {r.sources.join(', ')}
+                          </p>
+                        )}
+                        {r.cv_confidence && (
+                          <p className="mt-1 text-xs text-gray-400">
+                            CV Confidence: {(r.cv_confidence * 100).toFixed(0)}%
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>

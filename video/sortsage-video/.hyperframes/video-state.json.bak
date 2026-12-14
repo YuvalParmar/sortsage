@@ -1,36 +1,36 @@
 {
   "version": 1,
   "historyId": "d7d69525-243e-445b-bc9d-38716f1b19ad",
-  "currentRevision": "8fbc521b-9b96-484e-a062-2ea25f88c932",
-  "pendingChanges": true,
+  "currentRevision": "5d4eeba2-36e7-4a31-af41-ce89ef03ff3c",
+  "pendingChanges": false,
   "files": {
     "AGENTS.md": {
-      "hash": "7aceedd0bf70429a92b51b3574c17287dd1fad5cf5f820bf4bf2807ba6f44fd8",
-      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\7a\\7aceedd0bf70429a92b51b3574c17287dd1fad5cf5f820bf4bf2807ba6f44fd8"
+      "hash": "254615300ab01d5ac4f49513d77659c03d785f6f9f29f5b9a4e0161e90c3ebc1",
+      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\25\\254615300ab01d5ac4f49513d77659c03d785f6f9f29f5b9a4e0161e90c3ebc1"
     },
     "CLAUDE.md": {
-      "hash": "90a2f8510f7b1bd050abdcb843fd702e4618d17ee3209b92e0406c9c5330b1bc",
-      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\90\\90a2f8510f7b1bd050abdcb843fd702e4618d17ee3209b92e0406c9c5330b1bc"
+      "hash": "94787b6b0bf1f7a59caf35178ebcc8a149c69e33dbf0b365ec516fa56429736d",
+      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\94\\94787b6b0bf1f7a59caf35178ebcc8a149c69e33dbf0b365ec516fa56429736d"
     },
     "hyperframes.json": {
-      "hash": "35a6d4ea79ebe911f0d81705f7aace5d8ff0316b745b0311d56af50c9c237cb7",
-      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\35\\35a6d4ea79ebe911f0d81705f7aace5d8ff0316b745b0311d56af50c9c237cb7"
+      "hash": "687e5c4a0a6ff969a5f316158089fb408f0c2d8f989d19e47289f7aa34a18d24",
+      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\68\\687e5c4a0a6ff969a5f316158089fb408f0c2d8f989d19e47289f7aa34a18d24"
     },
     "index.html": {
       "hash": "e1f08e5eec7bea63deba1732034a389efc3a8481ee7203e769466254488e6336",
       "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\e1\\e1f08e5eec7bea63deba1732034a389efc3a8481ee7203e769466254488e6336"
     },
     "meta.json": {
-      "hash": "1001e7546c07db8d163f7197fcd73940743e9f7314b2100e294e1cabe5906cbd",
-      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\10\\1001e7546c07db8d163f7197fcd73940743e9f7314b2100e294e1cabe5906cbd"
+      "hash": "913327a66f55ca0a85cf785e316d4babc85ef1d5853a846a17615d5f7addddeb",
+      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\91\\913327a66f55ca0a85cf785e316d4babc85ef1d5853a846a17615d5f7addddeb"
     },
     "package-lock.json": {
-      "hash": "9b1eb6325c162977d795fc92f8f81d25f2cf6100bb8349ce6d3af1155152410c",
-      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\9b\\9b1eb6325c162977d795fc92f8f81d25f2cf6100bb8349ce6d3af1155152410c"
+      "hash": "203422803351d5348b5e9119c5b8cbf45a2a43a245153bf46b66363889eabe26",
+      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\20\\203422803351d5348b5e9119c5b8cbf45a2a43a245153bf46b66363889eabe26"
     },
     "package.json": {
-      "hash": "55838ab1804d2182e162eee5f0bc66e1ccc0924a11153067d945f31208ecddd1",
-      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\55\\55838ab1804d2182e162eee5f0bc66e1ccc0924a11153067d945f31208ecddd1"
+      "hash": "bc127de5e6e9a3e2ea234f6a7aa08c56ba5415840f822e72a8e2160efac95abd",
+      "content": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\bc\\bc127de5e6e9a3e2ea234f6a7aa08c56ba5415840f822e72a8e2160efac95abd"
     }
   },
   "revisions": {
@@ -46,6 +46,84 @@
         "index.html": {
           "before": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\e0\\e0615819877d8196967e0ba9b025fc2ee76af4b0ccddf4c86ce8d33dec8df17a",
           "after": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\ee\\ee12055719b905bfce0a6ee983a10bfccfdea586c1b6b3a2f22fefd50cbf6038"
+        }
+      }
+    },
+    "13e98ca5-79dc-48b6-98ff-d9900727faeb": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1797288141664,
+      "endedAt": 1797288143665,
+      "files": {
+        "compositions/scene-1-problem.html": {
+          "before": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\15\\1527c526a493d0200f2107f5a936d65cbcab7951fbf5004c851e6c2cd3c1f184",
+          "after": null
+        },
+        "compositions/scene-2-solution.html": {
+          "before": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\0f\\0f6c7dfbb39bb2906fca7067ff689f61d0a447171bcbc22bf13225ef2634371a",
+          "after": null
+        },
+        "compositions/scene-3-demo-upload.html": {
+          "before": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\00\\0089f62cb03dda0aa05001572e4158e0166cbbbbf56136381d2083a84d9dd2c9",
+          "after": null
+        },
+        "compositions/scene-4-demo-chat.html": {
+          "before": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\91\\913398c971c8f0198c455ece8b4b6cbf9d4eeca90e4ba1c6875cb06b1023cf9b",
+          "after": null
+        },
+        "compositions/scene-5-impact.html": {
+          "before": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\12\\126e6bdbbe292815a135129ceebeeb04b84bb5431135eb374a8e7291fa2aab79",
+          "after": null
+        },
+        "compositions/scene-6-why-us.html": {
+          "before": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\02\\02617bb6fa0fe8365fca542ceef1774f032b1cc4e9d20b035ef12bdaf5f5ed03",
+          "after": null
+        },
+        "compositions/scene-7-cta.html": {
+          "before": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\72\\722d7be6133c4c5eb4e070bf3d8dcede7697ab35abe980a1dca052efeccc7023",
+          "after": null
+        },
+        "index.html": {
+          "before": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\ee\\ee12055719b905bfce0a6ee983a10bfccfdea586c1b6b3a2f22fefd50cbf6038",
+          "after": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\e1\\e1f08e5eec7bea63deba1732034a389efc3a8481ee7203e769466254488e6336"
+        }
+      }
+    },
+    "5d4eeba2-36e7-4a31-af41-ce89ef03ff3c": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1797288359567,
+      "endedAt": 1797288361626,
+      "files": {
+        "AGENTS.md": {
+          "before": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\7a\\7aceedd0bf70429a92b51b3574c17287dd1fad5cf5f820bf4bf2807ba6f44fd8",
+          "after": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\25\\254615300ab01d5ac4f49513d77659c03d785f6f9f29f5b9a4e0161e90c3ebc1"
+        },
+        "CLAUDE.md": {
+          "before": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\90\\90a2f8510f7b1bd050abdcb843fd702e4618d17ee3209b92e0406c9c5330b1bc",
+          "after": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\94\\94787b6b0bf1f7a59caf35178ebcc8a149c69e33dbf0b365ec516fa56429736d"
+        },
+        "hyperframes.json": {
+          "before": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\35\\35a6d4ea79ebe911f0d81705f7aace5d8ff0316b745b0311d56af50c9c237cb7",
+          "after": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\68\\687e5c4a0a6ff969a5f316158089fb408f0c2d8f989d19e47289f7aa34a18d24"
+        },
+        "meta.json": {
+          "before": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\10\\1001e7546c07db8d163f7197fcd73940743e9f7314b2100e294e1cabe5906cbd",
+          "after": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\91\\913327a66f55ca0a85cf785e316d4babc85ef1d5853a846a17615d5f7addddeb"
+        },
+        "package-lock.json": {
+          "before": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\9b\\9b1eb6325c162977d795fc92f8f81d25f2cf6100bb8349ce6d3af1155152410c",
+          "after": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\20\\203422803351d5348b5e9119c5b8cbf45a2a43a245153bf46b66363889eabe26"
+        },
+        "package.json": {
+          "before": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\55\\55838ab1804d2182e162eee5f0bc66e1ccc0924a11153067d945f31208ecddd1",
+          "after": "C:\\Users\\yuval\\.cache\\hyperframes\\history\\d7d69525-243e-445b-bc9d-38716f1b19ad\\blobs\\bc\\bc127de5e6e9a3e2ea234f6a7aa08c56ba5415840f822e72a8e2160efac95abd"
         }
       }
     }
@@ -315,5 +393,15 @@
         "attribution": "unversioned"
       }
     ]
+  },
+  "renders": {
+    "latest": {
+      "id": "83ce4f48-bc38-428e-8e9f-4b9311bea15a",
+      "completedAt": 1797288366168,
+      "output": "C:\\Users\\yuval\\local\\Desktop\\repos\\hackathons\\Syntax Hacks and Arbiter Hacks\\video\\sortsage-video\\renders\\sortsage-video_2026-12-14_22-42-02.mp4",
+      "status": "completed",
+      "revision": null
+    },
+    "retainedRevisions": []
   }
 }
