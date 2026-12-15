@@ -1,0 +1,15 @@
+{
+  "images": [
+    {"filename": "plastic/pet_bottle_1.jpg", "expected_material": "plastic", "expected_polymer": "1", "notes": "clear PET water bottle"},
+    {"filename": "plastic/hdpe_jug_1.jpg", "expected_material": "plastic", "expected_polymer": "2", "notes": "milk jug HDPE"},
+    {"filename": "plastic/pp_container_1.jpg", "expected_material": "plastic", "expected_polymer": "5", "notes": "yogurt container PP"},
+    {"filename": "metal/aluminum_can_1.jpg", "expected_material": "metal", "expected_subtype": "aluminum", "notes": "soda can"},
+    {"filename": "metal/steel_can_1.jpg", "expected_material": "metal", "expected_subtype": "steel", "notes": "food can"},
+    {"filename": "organic/food_scraps_1.jpg", "expected_material": "organic", "notes": "vegetable peels"},
+    {"filename": "organic/yard_waste_1.jpg", "expected_material": "organic", "notes": "grass clippings"},
+    {"filename": "glass/wine_bottle_1.jpg", "expected_material": "glass", "notes": "green glass wine bottle"},
+    {"filename": "glass/jar_1.jpg", "expected_material": "glass", "notes": "clear glass jar"},
+    {"filename": "paper/cardboard_1.jpg", "expected_material": "paper", "notes": "corrugated cardboard box"},
+    {"filename": "paper/newspaper_1.jpg", "expected_material": "paper", "notes": "newspaper"}
+  ]
+}
