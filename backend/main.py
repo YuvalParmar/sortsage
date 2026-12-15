@@ -1,7 +1,7 @@
 """SortSage Backend - Agentic Sorting Concierge"""
 import os
 import uvicorn
-from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, Header
+from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, Header, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, validator
@@ -30,19 +30,6 @@ from scraper import get_cache, standardize_for_database, merge_rules, CITY_DEFAU
 from scraper.scheduler import ScraperScheduler
 
 # Pydantic models for request validation
-class AnalyzeRequest(BaseModel):
-    """Request model for /analyze endpoint."""
-    file: UploadFile = Field(..., description="Image file to analyze (jpg, png)")
-    city: str = Field("san_francisco", description="Target city for municipal rules")
-
-    @validator('city')
-    def validate_city(cls, v):
-        valid_cities = ["san_francisco", "new_york", "seattle"]
-        if v not in valid_cities:
-            raise ValueError(f"City must be one of {valid_cities}")
-        return v
-
-
 class AskRequest(BaseModel):
     """Request model for /ask endpoint."""
     question: str = Field(..., min_length=1, max_length=500, description="Natural language question about recycling")
@@ -93,13 +80,7 @@ app.add_middleware(
     allow_headers=["Content-Type", "Authorization"],
 )
 
-# Initialize CV model (load once at startup)
-try:
-    cv_classifier = ONNXMaterialClassifier(model_path=os.getenv("ONNX_MODEL_PATH", "models/mobilenetv2-7.onnx"))
-    print("✓ ONNX CV model loaded successfully")
-except Exception as e:
-    print(f"⚠ Warning: Could not load ONNX model: {e}")
-    cv_classifier = None
+cv_classifier = ONNXMaterialClassifier(model_path=os.getenv("ONNX_MODEL_PATH", "models/waste_yolov8.onnx"))
 
 
 # Initialize scraper scheduler
@@ -208,7 +189,7 @@ async def get_cities():
 
 
 @app.post("/analyze")
-async def analyze_image(request: AnalyzeRequest):
+async def analyze_image(file: UploadFile = File(...), city: str = "san_francisco"):
     """Analyze uploaded image and return expert sorting advice.
 
     Uses computer vision model for material classification,
@@ -217,10 +198,12 @@ async def analyze_image(request: AnalyzeRequest):
     MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB limit
     CHUNK_SIZE = 64 * 1024  # 64KB chunks for streaming
 
-    try:
-        # Read and preprocess the uploaded image
-        file = request.file
+    # Validate city
+    valid_cities = ["san_francisco", "new_york", "seattle"]
+    if city not in valid_cities:
+        raise HTTPException(status_code=400, detail=f"City must be one of {valid_cities}")
 
+    try:
         # Validate file extension
         if not file.filename:
             raise HTTPException(status_code=400, detail="No file provided")
@@ -233,7 +216,11 @@ async def analyze_image(request: AnalyzeRequest):
         # Stream file reading with size limit to prevent memory exhaustion
         contents = bytearray()
         total_read = 0
-        async for chunk in file.iter_chunks():
+        # UploadFile doesn't have iter_chunks; read in chunks from the underlying file
+        while True:
+            chunk = await file.read(CHUNK_SIZE)
+            if not chunk:
+                break
             total_read += len(chunk)
             if total_read > MAX_FILE_SIZE:
                 raise HTTPException(status_code=413, detail="File too large. Maximum size is 10MB")
@@ -270,11 +257,11 @@ async def analyze_image(request: AnalyzeRequest):
             material_type, material_subtype = _fallback_heuristics(file.filename or "item.jpg")
 
         # Step 2: Get municipal rules from Supabase
-        city_rules = await get_municipal_rules(request.city, material_type)
+        city_rules = await get_municipal_rules(city, material_type)
 
         # Step 3: Fall back to city defaults if no rules found
         if city_rules is None:
-            city_rules = CITY_DEFAULTS.get(request.city, CITY_DEFAULTS["san_francisco"])
+            city_rules = CITY_DEFAULTS.get(city, CITY_DEFAULTS["san_francisco"])
 
         # Step 4: Merge scraped rules with defaults (if applicable)
         # In production, scraped rules would already be in DB
@@ -374,11 +361,11 @@ async def analyze_image(request: AnalyzeRequest):
         # Step 6: Build result
         result = {
             "analysis_timestamp": datetime.utcnow().isoformat(),
-            "city": request.city,
+            "city": city,
             "agents_consulted": len(responses),
             "responses": responses,
             "summary": f"{material_type.capitalize()} item analysis complete. " +
-                      (f"Accepted in {request.city}" if any(r.get('accepted_in_area', False) for r in responses) else f"Not accepted in {request.city}"),
+                      (f"Accepted in {city}" if any(r.get('accepted_in_area', False) for r in responses) else f"Not accepted in {city}"),
             "impact_estimate": "Correct sorting reduces contamination by ~15-25%" if material_type != "unknown" else "N/A",
             "cv_used": cv_classifier is not None,
             "cv_confidence": round(confidence, 2)
@@ -738,6 +725,30 @@ async def list_partners():
     """Get available partner discount deals."""
     from models.wallet import get_partner_deals
     return get_partner_deals()
+
+
+# Serve frontend static files in production (AFTER all API routes)
+import os
+static_dir = os.path.join(os.path.dirname(__file__), "static")
+if os.path.exists(static_dir):
+    from fastapi.staticfiles import StaticFiles
+    from fastapi.responses import FileResponse
+
+    # Mount assets directory
+    app.mount("/assets", StaticFiles(directory=os.path.join(static_dir, "assets")), name="assets")
+
+    # Serve index.html at root for SPA
+    @app.get("/")
+    async def serve_frontend():
+        return FileResponse(os.path.join(static_dir, "index.html"))
+
+    # Catch-all for SPA routes (client-side routing) - MUST BE LAST
+    @app.get("/{full_path:path}")
+    async def serve_spa(full_path: str):
+        # Don't intercept API routes or static assets
+        if full_path.startswith("api/") or full_path.startswith("assets/") or full_path.startswith("rag/"):
+            raise HTTPException(status_code=404, detail="Not found")
+        return FileResponse(os.path.join(static_dir, "index.html"))
 
 
 if __name__ == "__main__":

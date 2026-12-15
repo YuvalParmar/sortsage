@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { apiClient } from './api/client'
 
 function App() {
   const [uploading, setUploading] = useState(false)
@@ -8,6 +9,8 @@ function App() {
   const [chatResult, setChatResult] = useState(null)
   const [asking, setAsking] = useState(false)
   const [showFeedback, setShowFeedback] = useState(false)
+  const [useRAG, setUseRAG] = useState(false)
+  const [ragHealth, setRagHealth] = useState(null)
 
   // Handle geolocation for city detection
   const [hasGeolocation, setHasGeolocation] = useState(false)
@@ -38,29 +41,38 @@ function App() {
     }
   }, [])
 
+  // Check RAG health on mount
+  useEffect(() => {
+    apiClient.ragHealth().then(setRagHealth).catch(() => setRagHealth({ status: 'unavailable' }))
+  }, [])
+
   const handleUpload = async (e) => {
     const file = e.target.files[0]
     if (!file) return
 
+    // Validate file
+    const maxSize = 10 * 1024 * 1024 // 10MB
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
+    if (file.size > maxSize) {
+      setResult({ error: 'File too large. Maximum 10MB.' })
+      return
+    }
+    if (!allowedTypes.includes(file.type)) {
+      setResult({ error: 'Invalid file type. Use JPG, PNG, or WebP.' })
+      return
+    }
+
     setUploading(true)
     setResult(null)
-
-    const formData = new FormData()
-    formData.append('file', file)
-    formData.append('city', city)
+    setShowFeedback(false)
 
     try {
-      const response = await fetch('/api/analyze', {
-        method: 'POST',
-        body: formData,
-      })
-
-      const data = await response.json()
+      const data = await apiClient.analyze(file, city)
       setResult(data)
       setShowFeedback(true)
     } catch (error) {
       console.error('Error:', error)
-      setResult({ error: 'Failed to analyze image' })
+      setResult({ error: error.message || 'Failed to analyze image' })
     }
 
     setUploading(false)
@@ -74,17 +86,13 @@ function App() {
     setChatResult(null)
 
     try {
-      const response = await fetch('/api/ask', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question, city }),
-      })
-
-      const data = await response.json()
+      const data = useRAG
+        ? await apiClient.ragAsk(question, city)
+        : await apiClient.ask(question, city)
       setChatResult(data)
     } catch (error) {
       console.error('Error:', error)
-      setChatResult({ error: 'Failed to get answer' })
+      setChatResult({ error: error.message || 'Failed to get answer' })
     }
 
     setAsking(false)
@@ -95,21 +103,15 @@ function App() {
 
     // Submit feedback to the backend
     try {
-      const response = await fetch('/api/feedback', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          city: city,
-          material_type: result.responses[0]?.material?.lower() || 'unknown',
-          polymer_code: result.responses[0]?.polymer_code || null,
-          user_correction: accepted,
-          source_image: null,
-          question: 'Image analysis feedback'
-        }),
+      const response = await apiClient.feedback({
+        city: city,
+        material_type: result.responses[0]?.material?.toLowerCase() || 'unknown',
+        polymer_code: result.responses[0]?.polymer_code || null,
+        user_correction: accepted,
+        source_image: null,
+        question: 'Image analysis feedback'
       })
-
-      const data = await response.json()
-      console.log('Feedback submitted:', data)
+      console.log('Feedback submitted:', response)
     } catch (error) {
       console.error('Feedback submission error:', error)
     }
@@ -136,7 +138,7 @@ function App() {
         {hasGeolocation && detectedCity && (
           <div className="bg-green-100 border-green-400 border-2 rounded-lg p-4 mb-6 text-green-800">
             <p className="text-sm">
-              <strong>Location detected:</strong> {detectedCity.replace('_', ' ').title()}</p>
+              <strong>Location detected:</strong> {detectedCity.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}</p>
             <p className="text-xs mt-1">
               Select a different city if needed, or continue with this one.
             </p>
@@ -157,12 +159,6 @@ function App() {
               </option>
             ))}
           </select>
-          <button
-            onClick={() => setShowFeedback(true)}
-            className="mt-2 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors text-sm"
-          >
-            Change City
-          </button>
         </div>
 
         {/* Upload Area */}
@@ -171,12 +167,14 @@ function App() {
           <p className="text-sm text-gray-600 mb-4">
             Shows: plastic bottle, metal can, or organic waste
           </p>
-          <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 transition-colors">
+          <label className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer transition-colors ${
+            uploading ? 'border-blue-400 bg-blue-50' : 'border-gray-300 bg-gray-50 hover:bg-gray-100'
+          }`}>
             <svg className="w-10 h-10 mb-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.68-8V10a6 6 0 0112 0v.28a4 4 0 11-8 0V12a2 2 0 00-2 2v4a2 2 0 004 0V16z"></path>
             </svg>
             <span className="text-sm text-gray-600">
-              {uploading ? 'Analyzing...' : 'Click to upload image'}
+              {uploading ? 'Analyzing...' : 'Click or drag to upload image'}
             </span>
             <input
               type="file"
@@ -186,7 +184,7 @@ function App() {
               className="hidden"
             />
           </label>
-          {showFeedback && result && (
+          {showFeedback && result && !result.error && (
             <div className="mt-4 p-4 border border-green-200 rounded-lg bg-green-50">
               <p className="text-sm text-green-800 mb-2">
                 Was this sorting advice correct?
@@ -194,12 +192,14 @@ function App() {
               <div className="flex gap-4 mt-2">
                 <button
                   onClick={() => handleFeedbackSubmit(true)}
-                  className="px-4 py-2 rounded bg-green-100 text-green-800">
+                  className="px-4 py-2 rounded bg-green-100 text-green-800 hover:bg-green-200 transition-colors"
+                >
                   Yes, accepted
                 </button>
                 <button
                   onClick={() => handleFeedbackSubmit(false)}
-                  className="px-4 py-2 rounded bg-red-100 text-red-800">
+                  className="px-4 py-2 rounded bg-red-100 text-red-800 hover:bg-red-200 transition-colors"
+                >
                   No, not accepted
                 </button>
               </div>
@@ -210,6 +210,20 @@ function App() {
         {/* Chat / Natural Language Query */}
         <div className="bg-white rounded-lg shadow-md p-6 mb-6">
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Ask a Question</h2>
+
+          {/* RAG toggle */}
+          {ragHealth && ragHealth.status === 'healthy' && (
+            <label className="flex items-center gap-2 text-sm text-gray-600 mb-4">
+              <input
+                type="checkbox"
+                checked={useRAG}
+                onChange={(e) => setUseRAG(e.target.checked)}
+                className="rounded border-gray-300 text-primary-500 focus:ring-primary-500"
+              />
+              <span>Use RAG (cited answers from municipal documents)</span>
+            </label>
+          )}
+
           <form onSubmit={handleAsk} className="flex gap-2">
             <input
               type="text"
@@ -221,14 +235,14 @@ function App() {
             />
             <button
               type="submit"
-              disabled={asking}
-              className="px-4 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors"
+              disabled={asking || !question.trim()}
+              className="px-4 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {asking ? 'Thinking...' : 'Ask'}
             </button>
           </form>
           {chatResult && (
-            <div className="mt-4 p-4 border border-gray-200 rounded-lg bg-gray-50">
+            <div className="mt-4 p-4 border border-gray-200 rounded-lg bg-gray-50 animate-fade-in">
               {chatResult.error ? (
                 <div className="text-red-600">{chatResult.error}</div>
               ) : (
@@ -242,11 +256,30 @@ function App() {
                     </div>
                   ))}
                   <p className="text-sm text-gray-700 mt-2">
-                    <strong>Answer:</strong> {chatResult.final_answer}
+                    <strong>Answer:</strong> {chatResult.final_answer || chatResult.answer}
                   </p>
                   <p className="text-xs text-gray-500">
-                    Confidence: {chatResult.results?.[0]?.confidence ?? 0}%
+                    Confidence: {Math.round((chatResult.results?.[0]?.confidence ?? chatResult.confidence ?? 0) * 100)}%
                   </p>
+
+                  {/* RAG citations */}
+                  {useRAG && chatResult.citations && chatResult.citations.length > 0 && (
+                    <details className="mt-2">
+                      <summary className="text-xs text-gray-500 cursor-pointer">View sources ({chatResult.citations.length})</summary>
+                      <ul className="text-xs text-gray-600 mt-1 space-y-1">
+                        {chatResult.citations.map((c, i) => (
+                          <li key={i}>
+                            <a href={c.source_url} target="_blank" rel="noopener noreferrer" className="underline hover:text-primary-500">
+                              {c.source_title || 'Municipal Rules'}
+                            </a>
+                            {c.similarity && (
+                              <span className="text-gray-400 ml-1">- similarity: {(c.similarity * 100).toFixed(0)}%</span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                 </div>
               )}
             </div>
@@ -255,15 +288,15 @@ function App() {
 
         {/* Results */}
         {result && (
-          <div className="bg-white rounded-lg shadow-md p-6">
+          <div className="bg-white rounded-lg shadow-md p-6 animate-slide-up">
             <h2 className="text-lg font-semibold text-gray-900 mb-4">Analysis Results</h2>
             {result.error ? (
-              <div className="text-red-600">{result.error}</div>
+              <div className="text-red-600 p-4 bg-red-50 rounded-lg">{result.error}</div>
             ) : (
               <div className="space-y-4">
                 {result.responses?.map((r, i) => (
-                  <div key={i} className="border border-gray-200 rounded-lg p-4">
-                    <div className="flex items-start">
+                  <div key={i} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+                    <div className="flex items-start justify-between">
                       <div className="flex-1">
                         <h3 className="font-medium text-gray-900">{r.material}</h3>
                         {r.polymer_code && (
@@ -275,7 +308,7 @@ function App() {
                           <span className={`inline px-2 py-1 rounded text-xs font-medium ${
                             r.accepted_in_area ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                           }`}>
-                            {r.accepted_in_area ? 'ACCEPTED' : 'NOT ACCEPTED'} in your area
+                            {r.accepted_in_area ? '✓ ACCEPTED' : '✗ NOT ACCEPTED'} in your area
                           </span>
                         </p>
                         {r.recycling_process && (
@@ -283,26 +316,30 @@ function App() {
                             {r.recycling_process}
                           </p>
                         )}
-                        <p className="mt-2 text-xs text-gray-500">
-                          Confidence: {(r.confidence * 100).toFixed(0)}%
-                        </p>
-                        {r.sources && (
-                          <p className="mt-1 text-xs text-gray-400">
-                            Sources: {r.sources.join(', ')}
-                          </p>
-                        )}
-                        {r.cv_confidence && (
-                          <p className="mt-1 text-xs text-gray-400">
-                            CV Confidence: {(r.cv_confidence * 100).toFixed(0)}%
-                          </p>
-                        )}
+                        <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-500">
+                          {r.confidence && (
+                            <span className="px-2 py-0.5 bg-gray-100 rounded-full">
+                              AI Confidence: {(r.confidence * 100).toFixed(0)}%
+                            </span>
+                          )}
+                          {r.cv_confidence && (
+                            <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full">
+                              CV: {(r.cv_confidence * 100).toFixed(0)}%
+                            </span>
+                          )}
+                          {r.sources && (
+                            <span className="px-2 py-0.5 bg-gray-100 rounded-full">
+                              {r.sources.length} sources
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
                 ))}
-                <div className="bg-blue-50 rounded-lg p-4">
+                <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-4 border border-blue-100">
                   <p className="text-sm text-blue-800">
-                    <strong>Impact:</strong> {result.impact_estimate}
+                    <strong>Environmental Impact:</strong> {result.impact_estimate}
                   </p>
                 </div>
               </div>
