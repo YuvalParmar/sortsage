@@ -1,8 +1,137 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { apiClient } from './api/client'
+
+// Material icons as inline SVGs
+const Icons = {
+  upload: (
+    <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.68-8V10a6 6 0 0112 0v.28a4 4 0 11-8 0V12a2 2 0 00-2 2v4a2 2 0 004 0V16z" />
+    </svg>
+  ),
+  leaf: (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+    </svg>
+  ),
+  factory: (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H6m3-10v18a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v2m-2 6h-4m4 0l-2-2m2 2l2-2" />
+    </svg>
+  ),
+  bottle: (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+    </svg>
+  ),
+  paper: (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+    </svg>
+  ),
+  check: (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+    </svg>
+  ),
+  x: (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12" />
+    </svg>
+  ),
+  sparkles: (
+    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M5 21v-4M3 19h4M21 3v4M19 5h4M21 21v-4M19 19h4" />
+    </svg>
+  ),
+  location: (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+    </svg>
+  ),
+  search: (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+    </svg>
+  ),
+  sources: (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+    </svg>
+  ),
+  chevronDown: (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+    </svg>
+  ),
+  externalLink: (
+    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+    </svg>
+  ),
+}
+
+// Material category configuration
+const MATERIAL_CONFIG = {
+  plastic: {
+    label: 'Plastic',
+    icon: Icons.bottle,
+    color: 'pet',
+    bgColor: 'bg-pet/10',
+    textColor: 'text-pet',
+    borderColor: 'border-pet/20',
+  },
+  metal: {
+    label: 'Metal',
+    icon: Icons.factory,
+    color: 'steel',
+    bgColor: 'bg-steel/10',
+    textColor: 'text-steel',
+    borderColor: 'border-steel/20',
+  },
+  organic: {
+    label: 'Organic',
+    icon: Icons.leaf,
+    color: 'soil',
+    bgColor: 'bg-soil/10',
+    textColor: 'text-soil',
+    borderColor: 'border-soil/20',
+  },
+  glass: {
+    label: 'Glass',
+    icon: Icons.bottle,
+    color: 'pet',
+    bgColor: 'bg-pet/10',
+    textColor: 'text-pet',
+    borderColor: 'border-pet/20',
+  },
+  paper: {
+    label: 'Paper',
+    icon: Icons.paper,
+    color: 'paper',
+    bgColor: 'bg-paper/10',
+    textColor: 'text-paper',
+    borderColor: 'border-paper/20',
+  },
+  unknown: {
+    label: 'Unknown',
+    icon: Icons.search,
+    color: 'gray',
+    bgColor: 'bg-gray-100',
+    textColor: 'text-gray-600',
+    borderColor: 'border-gray-200',
+  },
+}
+
+const CITIES = [
+  { value: 'san_francisco', label: 'San Francisco' },
+  { value: 'new_york', label: 'New York' },
+  { value: 'seattle', label: 'Seattle' },
+]
 
 function App() {
   const [uploading, setUploading] = useState(false)
+  const [dragActive, setDragActive] = useState(false)
   const [result, setResult] = useState(null)
   const [city, setCity] = useState('san_francisco')
   const [question, setQuestion] = useState('')
@@ -11,19 +140,18 @@ function App() {
   const [showFeedback, setShowFeedback] = useState(false)
   const [useRAG, setUseRAG] = useState(false)
   const [ragHealth, setRagHealth] = useState(null)
+  const [previewUrl, setPreviewUrl] = useState(null)
 
   // Handle geolocation for city detection
   const [hasGeolocation, setHasGeolocation] = useState(false)
   const [detectedCity, setDetectedCity] = useState('')
 
   useEffect(() => {
-    // Check if browser supports geolocation
     if ('geolocation' in navigator) {
       navigator.geolocation.getCurrentPosition(
         (position) => {
           const lat = position.coords.latitude
           const lng = position.coords.longitude
-          // Simple city detection based on coordinates
           if (lat > 32 && lat < 42 && lng > -125 && lng > -114) {
             setDetectedCity('san_francisco')
           } else if (lat > 40 && lng < -73) {
@@ -35,7 +163,7 @@ function App() {
         },
         (error) => {
           console.log('Geolocation error:', error)
-          setHasGeolocation(true) // Still set to true to hide the prompt
+          setHasGeolocation(true)
         }
       )
     }
@@ -46,8 +174,27 @@ function App() {
     apiClient.ragHealth().then(setRagHealth).catch(() => setRagHealth({ status: 'unavailable' }))
   }, [])
 
+  const handleDrag = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (e.type === 'dragenter' || e.type === 'dragover') {
+      setDragActive(true)
+    } else if (e.type === 'dragleave') {
+      setDragActive(false)
+    }
+  }
+
+  const handleDrop = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setDragActive(false)
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleUpload({ target: { files: e.dataTransfer.files } })
+    }
+  }
+
   const handleUpload = async (e) => {
-    const file = e.target.files[0]
+    const file = e.target.files?.[0] || e.dataTransfer?.files?.[0]
     if (!file) return
 
     // Validate file
@@ -62,6 +209,10 @@ function App() {
       return
     }
 
+    // Create preview
+    const url = URL.createObjectURL(file)
+    setPreviewUrl(url)
+
     setUploading(true)
     setResult(null)
     setShowFeedback(false)
@@ -73,9 +224,14 @@ function App() {
     } catch (error) {
       console.error('Error:', error)
       setResult({ error: error.message || 'Failed to analyze image' })
+    } finally {
+      setUploading(false)
+      // Clean up preview after a delay
+      setTimeout(() => {
+        if (previewUrl) URL.revokeObjectURL(previewUrl)
+        setPreviewUrl(null)
+      }, 5000)
     }
-
-    setUploading(false)
   }
 
   const handleAsk = async (e) => {
@@ -101,7 +257,6 @@ function App() {
   const handleFeedbackSubmit = async (accepted) => {
     if (!result) return
 
-    // Submit feedback to the backend
     try {
       const response = await apiClient.feedback({
         city: city,
@@ -119,234 +274,408 @@ function App() {
     setShowFeedback(false)
   }
 
-  const cities = ['san_francisco', 'new_york', 'seattle']
+  const getMaterialConfig = (material) => {
+    const key = material?.toLowerCase() || 'unknown'
+    return MATERIAL_CONFIG[key] || MATERIAL_CONFIG.unknown
+  }
+
+  const formatCityName = (cityValue) => {
+    const city = CITIES.find(c => c.value === cityValue)
+    return city ? city.label : cityValue.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())
+  }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50">
-      <div className="max-w-2xl mx-auto p-6">
+    <div className="min-h-screen bg-background font-body antialiased">
+      <main className="max-w-3xl mx-auto px-4 py-6 sm:py-8 md:py-10">
         {/* Header */}
-        <header className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">
-            SortSage
-          </h1>
-          <p className="text-lg text-gray-600">
+        <header className="mb-8 md:mb-10 animate-fade-in">
+          <div className="flex items-center gap-3 mb-3">
+            <Icons.sparkles className="text-forest" />
+            <h1 className="font-display text-3xl sm:text-4xl font-semibold text-text-primary tracking-tight">
+              SortSage
+            </h1>
+          </div>
+          <p className="text-lg text-text-secondary max-w-xl mx-auto">
             Ask anything about recycling. Get expert answers.
           </p>
         </header>
 
         {/* Geolocation banner */}
         {hasGeolocation && detectedCity && (
-          <div className="bg-green-100 border-green-400 border-2 rounded-lg p-4 mb-6 text-green-800">
-            <p className="text-sm">
-              <strong>Location detected:</strong> {detectedCity.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}</p>
-            <p className="text-xs mt-1">
+          <div
+            className="mb-6 p-4 rounded-lg border border-forest/20 bg-forest-pale animate-slide-up"
+            role="status"
+            aria-live="polite"
+          >
+            <div className="flex items-center gap-2 text-sm text-forest">
+              <Icons.location aria-hidden="true" />
+              <span>
+                <strong>Location detected:</strong> {formatCityName(detectedCity)}
+              </span>
+            </div>
+            <p className="text-xs text-text-secondary mt-1">
               Select a different city if needed, or continue with this one.
             </p>
           </div>
         )}
 
         {/* City Selector */}
-        <div className="bg-white rounded-lg shadow-md p-6 mb-6">
-          <h2 className="text-lg font-semibold text-gray-800 mb-4">Select Your City</h2>
-          <select
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
-          >
-            {cities.map((c) => (
-              <option key={c} value={c}>
-                {c.replace('_', ' ').toUpperCase()}
-              </option>
-            ))}
-          </select>
-        </div>
+        <section className="mb-6 animate-slide-up" aria-labelledby="city-heading">
+          <div className="bg-surface rounded-lg border border-border p-4 md:p-5 shadow-sm">
+            <h2 id="city-heading" className="font-display text-lg font-medium text-text-primary mb-3">
+              Select Your City
+            </h2>
+            <div className="relative">
+              <select
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                className="w-full appearance-none px-4 py-3 pr-10 border border-border rounded-md bg-surface text-text-primary text-base focus:outline-none focus:ring-2 focus:ring-forest focus:border-transparent transition-colors"
+                aria-label="Select your city for local recycling rules"
+              >
+                {CITIES.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+              <Icons.chevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary pointer-events-none" aria-hidden="true" />
+            </div>
+          </div>
+        </section>
 
-        {/* Upload Area */}
-        <div className="bg-white rounded-lg shadow-md p-6 mb-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Upload Item Image</h2>
-          <p className="text-sm text-gray-600 mb-4">
-            Shows: plastic bottle, metal can, or organic waste
-          </p>
-          <label className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer transition-colors ${
-            uploading ? 'border-blue-400 bg-blue-50' : 'border-gray-300 bg-gray-50 hover:bg-gray-100'
-          }`}>
-            <svg className="w-10 h-10 mb-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.68-8V10a6 6 0 0112 0v.28a4 4 0 11-8 0V12a2 2 0 00-2 2v4a2 2 0 004 0V16z"></path>
-            </svg>
-            <span className="text-sm text-gray-600">
-              {uploading ? 'Analyzing...' : 'Click or drag to upload image'}
-            </span>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handleUpload}
-              disabled={uploading}
-              className="hidden"
-            />
-          </label>
-          {showFeedback && result && !result.error && (
-            <div className="mt-4 p-4 border border-green-200 rounded-lg bg-green-50">
-              <p className="text-sm text-green-800 mb-2">
-                Was this sorting advice correct?
-              </p>
-              <div className="flex gap-4 mt-2">
-                <button
-                  onClick={() => handleFeedbackSubmit(true)}
-                  className="px-4 py-2 rounded bg-green-100 text-green-800 hover:bg-green-200 transition-colors"
+        {/* Main Content Grid */}
+        <div className="grid gap-6 md:grid-cols-2 md:gap-8">
+          {/* Upload Section */}
+          <section className="animate-slide-up" aria-labelledby="upload-heading">
+            <div className="bg-surface rounded-lg border border-border shadow-sm overflow-hidden">
+              <div className="p-4 md:p-5 border-b border-border">
+                <h2 id="upload-heading" className="font-display text-lg font-medium text-text-primary flex items-center gap-2">
+                  <Icons.upload className="text-forest" aria-hidden="true" />
+                  Upload Item Image
+                </h2>
+              </div>
+
+              <div className="p-4 md:p-5">
+                <p className="text-sm text-text-secondary mb-4">
+                  Plastic bottle, metal can, organic waste, paper, or glass
+                </p>
+
+                <label
+                  className={`relative flex flex-col items-center justify-center w-full min-h-[200px] border-2 border-dashed rounded-lg cursor-pointer transition-all duration-150 ${
+                    dragActive
+                      ? 'border-forest bg-forest-pale'
+                      : uploading
+                        ? 'border-forest/50 bg-forest-pale'
+                        : 'border-border hover:border-forest/50 hover:bg-forest-pale/50'
+                  }`}
+                  onDragEnter={handleDrag}
+                  onDragLeave={handleDrag}
+                  onDragOver={handleDrag}
+                  onDrop={handleDrop}
                 >
-                  Yes, accepted
-                </button>
-                <button
-                  onClick={() => handleFeedbackSubmit(false)}
-                  className="px-4 py-2 rounded bg-red-100 text-red-800 hover:bg-red-200 transition-colors"
-                >
-                  No, not accepted
-                </button>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleUpload}
+                    disabled={uploading}
+                    className="absolute inset-0 opacity-0 cursor-pointer"
+                    aria-label="Upload waste item image"
+                  />
+
+                  {previewUrl ? (
+                    <div className="relative w-full h-full max-w-xs mx-auto">
+                      <img
+                        src={previewUrl}
+                        alt="Preview of uploaded waste item"
+                        className="w-full h-auto rounded-md object-contain"
+                      />
+                      <div className="absolute bottom-2 right-2">
+                        <span className="px-2 py-1 text-xs bg-black/70 text-white rounded">Preview</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center gap-3 text-center">
+                      <div className={`w-16 h-16 rounded-full flex items-center justify-center transition-colors ${
+                        dragActive ? 'bg-forest text-white' : 'bg-forest-pale text-forest'
+                      }`}>
+                        {Icons.upload}
+                      </div>
+                      <span className="text-sm text-text-secondary">
+                        {uploading ? 'Analyzing...' : dragActive ? 'Drop to upload' : 'Click or drag to upload image'}
+                      </span>
+                      <p className="text-xs text-text-secondary">JPG, PNG, WebP · Max 10MB</p>
+                    </div>
+                  )}
+                </label>
+
+                {/* Feedback */}
+                {showFeedback && result && !result.error && (
+                  <div className="mt-4 p-4 rounded-lg border border-success/20 bg-success/5 animate-fade-in">
+                    <p className="text-sm text-success font-medium mb-3">Was this sorting advice correct?</p>
+                    <div className="flex gap-3">
+                      <button
+                        onClick={() => handleFeedbackSubmit(true)}
+                        className="flex-1 px-4 py-2 rounded-md bg-success text-white text-sm font-medium hover:bg-success/90 focus:outline-none focus:ring-2 focus:ring-success focus:ring-offset-2 transition-colors"
+                      >
+                        <Icons.check className="inline mr-1" aria-hidden="true" />
+                        Yes, accepted
+                      </button>
+                      <button
+                        onClick={() => handleFeedbackSubmit(false)}
+                        className="flex-1 px-4 py-2 rounded-md border border-error text-error text-sm font-medium hover:bg-error/5 focus:outline-none focus:ring-2 focus:ring-error focus:ring-offset-2 transition-colors"
+                      >
+                        <Icons.x className="inline mr-1" aria-hidden="true" />
+                        No, not accepted
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {result?.error && (
+                  <div className="mt-4 p-4 rounded-lg border border-error/20 bg-error/5 animate-fade-in" role="alert">
+                    <p className="text-sm text-error">{result.error}</p>
+                  </div>
+                )}
               </div>
             </div>
-          )}
-        </div>
+          </section>
 
-        {/* Chat / Natural Language Query */}
-        <div className="bg-white rounded-lg shadow-md p-6 mb-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Ask a Question</h2>
+          {/* Chat Section */}
+          <section className="animate-slide-up" aria-labelledby="chat-heading">
+            <div className="bg-surface rounded-lg border border-border shadow-sm overflow-hidden h-full flex flex-col">
+              <div className="p-4 md:p-5 border-b border-border">
+                <h2 id="chat-heading" className="font-display text-lg font-medium text-text-primary flex items-center gap-2">
+                  <Icons.search className="text-forest" aria-hidden="true" />
+                  Ask a Question
+                </h2>
+              </div>
 
-          {/* RAG toggle */}
-          {ragHealth && ragHealth.status === 'healthy' && (
-            <label className="flex items-center gap-2 text-sm text-gray-600 mb-4">
-              <input
-                type="checkbox"
-                checked={useRAG}
-                onChange={(e) => setUseRAG(e.target.checked)}
-                className="rounded border-gray-300 text-primary-500 focus:ring-primary-500"
-              />
-              <span>Use RAG (cited answers from municipal documents)</span>
-            </label>
-          )}
+              <div className="p-4 md:p-5 flex flex-col flex-1">
+                {/* RAG toggle */}
+                {ragHealth && ragHealth.status === 'healthy' && (
+                  <label className="flex items-center gap-2 text-sm text-text-secondary mb-4">
+                    <input
+                      type="checkbox"
+                      checked={useRAG}
+                      onChange={(e) => setUseRAG(e.target.checked)}
+                      className="w-4 h-4 rounded border-border text-forest focus:ring-forest focus:ring-2"
+                    />
+                    <span>Use RAG (cited answers from municipal documents)</span>
+                  </label>
+                )}
 
-          <form onSubmit={handleAsk} className="flex gap-2">
-            <input
-              type="text"
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Can I recycle an aluminum can in New York?"
-              className="flex-1 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
-              disabled={asking}
-            />
-            <button
-              type="submit"
-              disabled={asking || !question.trim()}
-              className="px-4 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {asking ? 'Thinking...' : 'Ask'}
-            </button>
-          </form>
-          {chatResult && (
-            <div className="mt-4 p-4 border border-gray-200 rounded-lg bg-gray-50 animate-fade-in">
-              {chatResult.error ? (
-                <div className="text-red-600">{chatResult.error}</div>
-              ) : (
-                <div className="space-y-2">
-                  {chatResult.agents_consulted?.map((agent) => (
-                    <div key={agent} className="flex items-center gap-2">
-                      <span className="text-xs bg-white px-2 py-1 rounded border border-gray-300">
-                        {agent.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                      </span>
-                      <span className="text-xs text-gray-500">consulted</span>
-                    </div>
-                  ))}
-                  <p className="text-sm text-gray-700 mt-2">
-                    <strong>Answer:</strong> {chatResult.final_answer || chatResult.answer}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    Confidence: {Math.round((chatResult.results?.[0]?.confidence ?? chatResult.confidence ?? 0) * 100)}%
-                  </p>
+                <form onSubmit={handleAsk} className="flex gap-2 mb-4">
+                  <label htmlFor="question-input" className="sr-only">Recycling question</label>
+                  <input
+                    id="question-input"
+                    type="text"
+                    value={question}
+                    onChange={(e) => setQuestion(e.target.value)}
+                    placeholder="Can I recycle an aluminum can in New York?"
+                    className="flex-1 px-4 py-3 border border-border rounded-md bg-surface text-text-primary text-base placeholder-text-secondary focus:outline-none focus:ring-2 focus:ring-forest focus:border-transparent transition-colors disabled:opacity-50"
+                    disabled={asking}
+                    aria-describedby="question-hint"
+                  />
+                  <button
+                    type="submit"
+                    disabled={asking || !question.trim()}
+                    className="px-6 py-3 bg-forest text-white rounded-md text-base font-medium hover:bg-forest-light focus:outline-none focus:ring-2 focus:ring-forest focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors animate-scale-in"
+                  >
+                    {asking ? 'Thinking...' : 'Ask'}
+                  </button>
+                </form>
+                <p id="question-hint" className="text-xs text-text-secondary mb-4">
+                  Try: "Can I recycle pizza boxes in Seattle?" or "What plastics does SF accept?"
+                </p>
 
-                  {/* RAG citations */}
-                  {useRAG && chatResult.citations && chatResult.citations.length > 0 && (
-                    <details className="mt-2">
-                      <summary className="text-xs text-gray-500 cursor-pointer">View sources ({chatResult.citations.length})</summary>
-                      <ul className="text-xs text-gray-600 mt-1 space-y-1">
-                        {chatResult.citations.map((c, i) => (
-                          <li key={i}>
-                            <a href={c.source_url} target="_blank" rel="noopener noreferrer" className="underline hover:text-primary-500">
-                              {c.source_title || 'Municipal Rules'}
-                            </a>
-                            {c.similarity && (
-                              <span className="text-gray-400 ml-1">- similarity: {(c.similarity * 100).toFixed(0)}%</span>
-                            )}
-                          </li>
+                {/* Chat Result */}
+                {chatResult && (
+                  <div className="mt-auto animate-fade-in" role="region" aria-live="polite" aria-label="Answer">
+                    {chatResult.error ? (
+                      <div className="p-4 rounded-lg border border-error/20 bg-error/5 text-error text-sm">
+                        {chatResult.error}
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {chatResult.agents_consulted?.map((agent) => (
+                          <div key={agent} className="flex items-center gap-2">
+                            <span className="px-2 py-1 text-xs bg-forest-pale text-forest rounded border border-forest/20 font-medium">
+                              {agent.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                            </span>
+                            <span className="text-xs text-text-secondary">consulted</span>
+                          </div>
                         ))}
-                      </ul>
-                    </details>
-                  )}
-                </div>
-              )}
+                        <div className="prose prose-sm max-w-none text-text-primary">
+                          <strong>Answer:</strong> {chatResult.final_answer || chatResult.answer}
+                        </div>
+                        <p className="text-xs text-text-secondary">
+                          Confidence: {Math.round((chatResult.results?.[0]?.confidence ?? chatResult.confidence ?? 0) * 100)}%
+                        </p>
+
+                        {/* RAG citations */}
+                        {useRAG && chatResult.citations && chatResult.citations.length > 0 && (
+                          <details className="mt-2 group">
+                            <summary className="flex items-center gap-1 text-xs text-text-secondary cursor-pointer hover:text-forest transition-colors">
+                              <Icons.sources aria-hidden="true" />
+                              View sources ({chatResult.citations.length})
+                            </summary>
+                            <ul className="mt-2 text-xs text-text-secondary space-y-1 pl-5 border-l border-border/50">
+                              {chatResult.citations.map((c, i) => (
+                                <li key={i} className="flex items-start gap-2">
+                                  <a
+                                    href={c.source_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="underline hover:text-forest transition-colors flex-1"
+                                  >
+                                    {c.source_title || 'Municipal Rules'}
+                                  </a>
+                                  {c.similarity && (
+                                    <span className="text-text-secondary/60 whitespace-nowrap">
+                                      {(c.similarity * 100).toFixed(0)}% match
+                                    </span>
+                                  )}
+                                  <Icons.externalLink className="text-text-secondary/40 mt-0.5 shrink-0" aria-hidden="true" />
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
-          )}
+          </section>
         </div>
 
-        {/* Results */}
-        {result && (
-          <div className="bg-white rounded-lg shadow-md p-6 animate-slide-up">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Analysis Results</h2>
-            {result.error ? (
-              <div className="text-red-600 p-4 bg-red-50 rounded-lg">{result.error}</div>
-            ) : (
-              <div className="space-y-4">
-                {result.responses?.map((r, i) => (
-                  <div key={i} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <h3 className="font-medium text-gray-900">{r.material}</h3>
-                        {r.polymer_code && (
-                          <p className="text-sm text-gray-600">
-                            Polymer #{r.polymer_code} ({r.polymer_name})
-                          </p>
-                        )}
-                        <p className="mt-2 text-sm">
-                          <span className={`inline px-2 py-1 rounded text-xs font-medium ${
-                            r.accepted_in_area ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+        {/* Results Section */}
+        {result && !result.error && (
+          <section className="mt-6 animate-slide-up" aria-labelledby="results-heading" aria-live="polite">
+            <div className="bg-surface rounded-lg border border-border shadow-sm overflow-hidden">
+              <div className="p-4 md:p-5 border-b border-border">
+                <h2 id="results-heading" className="font-display text-lg font-medium text-text-primary flex items-center gap-2">
+                  <Icons.sparkles className="text-forest" aria-hidden="true" />
+                  Analysis Results
+                </h2>
+              </div>
+
+              <div className="p-4 md:p-5">
+                <div className="space-y-4">
+                  {result.responses?.map((r, i) => {
+                    const config = getMaterialConfig(r.material)
+                    const Icon = config.icon
+                    const accepted = r.accepted_in_area ?? r.accepted ?? false
+
+                    return (
+                      <article
+                        key={i}
+                        className={`border rounded-lg p-4 md:p-5 transition-shadow hover:shadow-md ${
+                          config.borderColor
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex items-start gap-3 flex-1 min-w-0">
+                            <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${config.bgColor}`}>
+                              <Icon className={config.textColor} aria-hidden="true" />
+                            </div>
+                            <div className="min-w-0">
+                              <h3 className="font-display font-medium text-text-primary truncate">
+                                {r.material}
+                              </h3>
+                              {r.polymer_code && (
+                                <p className="text-sm font-mono text-text-secondary mt-0.5">
+                                  Polymer #{r.polymer_code} ({r.polymer_name})
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <span className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium shrink-0 ${
+                            accepted
+                              ? 'bg-success/10 text-success border border-success/20'
+                              : 'bg-error/10 text-error border border-error/20'
                           }`}>
-                            {r.accepted_in_area ? '✓ ACCEPTED' : '✗ NOT ACCEPTED'} in your area
+                            {accepted ? (
+                              <>
+                                <Icons.check className="mr-1" aria-hidden="true" />
+                                Accepted
+                              </>
+                            ) : (
+                              <>
+                                <Icons.x className="mr-1" aria-hidden="true" />
+                                Not Accepted
+                              </>
+                            )}
                           </span>
-                        </p>
+                        </div>
+
                         {r.recycling_process && (
-                          <p className="mt-1 text-sm text-gray-700">
-                            {r.recycling_process}
-                          </p>
+                          <p className="mt-3 text-sm text-text-secondary">{r.recycling_process}</p>
                         )}
-                        <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-500">
+
+                        <div className="mt-3 flex flex-wrap gap-2">
                           {r.confidence && (
-                            <span className="px-2 py-0.5 bg-gray-100 rounded-full">
-                              AI Confidence: {(r.confidence * 100).toFixed(0)}%
+                            <span className="px-2 py-1 text-xs font-mono bg-gray-100 text-text-secondary rounded-full">
+                              AI: {(r.confidence * 100).toFixed(0)}%
                             </span>
                           )}
                           {r.cv_confidence && (
-                            <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full">
+                            <span className="px-2 py-1 text-xs font-mono bg-forest-pale text-forest rounded-full">
                               CV: {(r.cv_confidence * 100).toFixed(0)}%
                             </span>
                           )}
                           {r.sources && (
-                            <span className="px-2 py-0.5 bg-gray-100 rounded-full">
+                            <span className="px-2 py-1 text-xs font-mono bg-gray-100 text-text-secondary rounded-full">
                               {r.sources.length} sources
                             </span>
                           )}
                         </div>
-                      </div>
+                      </article>
+                    )
+                  })}
+                </div>
+
+                {/* Impact Card */}
+                <div className="mt-6 p-4 md:p-5 rounded-lg border border-forest/20 bg-forest-pale">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-forest/10 flex items-center justify-center">
+                      <Icons.leaf className="text-forest" aria-hidden="true" />
+                    </div>
+                    <div>
+                      <p className="font-display font-medium text-forest">Environmental Impact</p>
+                      <p className="text-sm text-text-secondary mt-0.5">{result.impact_estimate}</p>
                     </div>
                   </div>
-                ))}
-                <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-4 border border-blue-100">
-                  <p className="text-sm text-blue-800">
-                    <strong>Environmental Impact:</strong> {result.impact_estimate}
-                  </p>
                 </div>
               </div>
-            )}
-          </div>
+            </div>
+          </section>
         )}
-      </div>
+
+        {result?.error && !result.responses && (
+          <section className="mt-6 animate-fade-in" aria-live="assertive">
+            <div className="bg-surface rounded-lg border border-error/20 bg-error/5 p-4 md:p-5 text-center" role="alert">
+              <Icons.x className="w-10 h-10 mx-auto text-error mb-2" aria-hidden="true" />
+              <p className="text-error font-medium">{result.error}</p>
+              <p className="text-sm text-text-secondary mt-1">Please try again with a clearer image</p>
+            </div>
+          </section>
+        )}
+
+        {/* Empty State */}
+        {!result && !chatResult && !uploading && (
+          <section className="mt-10 animate-fade-in text-center">
+            <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-forest-pale flex items-center justify-center">
+              <Icons.sparkles className="w-10 h-10 text-forest" aria-hidden="true" />
+            </div>
+            <h3 className="font-display text-xl font-medium text-text-primary mb-2">Ready to sort?</h3>
+            <p className="text-text-secondary max-w-sm mx-auto">
+              Upload a photo of your waste item or ask a question above to get started.
+            </p>
+          </section>
+        )}
+      </main>
     </div>
   )
 }

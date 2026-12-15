@@ -5,27 +5,73 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SortSage - Agentic Sorting Concierge</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <script>
     tailwind.config = {
       theme: {
         extend: {
+          fontFamily: {
+            display: ['Space Grotesk', 'sans-serif'],
+            body: ['DM Sans', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
           colors: {
-            primary: '#3B82F6',
-            secondary: '#10B981',
-            accent: '#8B5CF6',
+            // Forest green system - primary brand
+            forest: {
+              DEFAULT: '#1B4D3E',
+              light: '#2D6B5E',
+              pale: '#E8F4F0',
+            },
+            // Material category accents
+            soil: '#8B6B4A',      // organic
+            steel: '#5A6B7B',     // metal
+            pet: '#3D8B9C',       // plastic
+            paper: '#C9B896',     // paper
+            // Neutral system
+            surface: '#FFFFFF',
+            background: '#F0F5F2',
+            border: '#D1DCD6',
+            'text-primary': '#1A2E26',
+            'text-secondary': '#5A6E62',
+            // Semantic
+            success: '#2E7D32',
+            error: '#C62828',
+            warning: '#EF6C00',
+          },
+          spacing: {
+            '1': '4px',
+            '2': '8px',
+            '3': '12px',
+            '4': '16px',
+            '5': '24px',
+            '6': '32px',
+            '8': '48px',
+          },
+          borderRadius: {
+            sm: '4px',
+            md: '8px',
+            lg: '16px',
+            full: '9999px',
+          },
+          boxShadow: {
+            sm: '0 1px 2px rgba(26,46,38,0.06)',
+            md: '0 4px 12px rgba(26,46,38,0.08)',
+            lg: '0 8px 24px rgba(26,46,38,0.12)',
           },
           animation: {
-            'fade-in': 'fadeIn 0.3s ease-out',
-            'slide-up': 'slideUp 0.4s ease-out',
-            'scale-in': 'scaleIn 0.2s ease-out',
+            'fade-in': 'fadeIn 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)',
+            'slide-up': 'slideUp 0.4s cubic-bezier(0.2, 0.8, 0.2, 1)',
+            'scale-in': 'scaleIn 0.15s cubic-bezier(0.2, 0.8, 0.2, 1)',
             'pulse-soft': 'pulseSoft 2s ease-in-out infinite',
           },
           keyframes: {
             fadeIn: { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
-            slideUp: { '0%': { opacity: '0', transform: 'translateY(10px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } },
+            slideUp: { '0%': { opacity: '0', transform: 'translateY(16px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } },
             scaleIn: { '0%': { opacity: '0', transform: 'scale(0.95)' }, '100%': { opacity: '1', transform: 'scale(1)' } },
-            pulseSoft: { '0%, 100%': { opacity: '1' }, '50%': { opacity: '0.6' } },
-          }
+            pulseSoft: { '0%, 100%': { opacity: '1' }, '50%': { opacity: '0.7' } },
+          },
         }
       }
     }
@@ -36,6 +82,21 @@
         animation-duration: 0.01ms !important;
         transition-duration: 0.01ms !important;
       }
+    }
+
+    /* Base styles */
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background-color: #F0F5F2;
+      color: #1A2E26;
+    }
+
+    h1, h2, h3, h4, h5, h6 {
+      font-family: 'Space Grotesk', sans-serif;
+    }
+
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
     }
   </style>
 </head>
