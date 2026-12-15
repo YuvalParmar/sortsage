@@ -39,6 +39,20 @@ class ScraperScheduler:
         """
         self._callbacks.append(callback)
 
+    async def scrape_and_update(self, city: str) -> Dict[str, Any]:
+        """Scrape a single city and return the scraped data."""
+        scraper_func = self._scrapers.get(city)
+        if not scraper_func:
+            return {"error": f"No scraper registered for {city}"}
+
+        try:
+            result = await scraper_func()
+            self.logger.info(f"Successfully scraped rules for {city}")
+            return result
+        except Exception as e:
+            self.logger.error(f"Failed to scrape {city}: {e}")
+            return {"error": str(e)}
+
     async def _update_cycle(self) -> None:
         """Run one update cycle: scrape all registered cities."""
         self.logger.info(f"Starting update cycle ({len(self._scrapers)} cities)")

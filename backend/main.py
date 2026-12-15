@@ -22,6 +22,9 @@ from supabase_client import (
     health_check
 )
 
+# RAG module
+from rag.query import rag_query
+
 # CV model for material classification
 from vision.onnx_model import ONNXMaterialClassifier
 
@@ -143,6 +146,27 @@ async def startup_event():
     # Initialize scraper with registered cities
     for city in cities:
         scraper_scheduler.register_scraper(city, _get_scraper_func(city))
+
+    # Add RAG ingestion callback to scheduler
+    async def rag_ingestion_callback():
+        """Ingest scraped rules into RAG vector store."""
+        from rag.ingest import ingest_scraped_rules
+        source_urls = {
+            "san_francisco": "https://sfenvironment.org/",
+            "new_york": "https://www.nyc.gov/",
+            "seattle": "https://www.seattle.gov/",
+        }
+        for city in cities:
+            try:
+                # Use the scheduler's scrape function
+                scraped_data = await scraper_scheduler.scrape_and_update(city)
+                if scraped_data and not scraped_data.get("error"):
+                    await ingest_scraped_rules(city, scraped_data, source_urls.get(city, ""))
+                    print(f"RAG ingestion completed for {city}")
+            except Exception as e:
+                print(f"RAG ingestion error for {city}: {e}")
+
+    scraper_scheduler.add_callback(rag_ingestion_callback)
 
     # Start scheduler in background
     asyncio.create_task(scraper_scheduler.start())
@@ -500,6 +524,42 @@ async def ask_question(request: AskRequest):
     except Exception as e:
         print(f"Error in /ask: {e}")
         raise HTTPException(status_code=500, detail="Question failed: An internal error occurred")
+
+
+class RAGAskRequest(BaseModel):
+    """Request model for RAG /rag/ask endpoint."""
+    question: str = Field(..., min_length=1, max_length=500, description="Natural language question about recycling")
+    city: Optional[str] = Field("san_francisco", description="Target city (optional)")
+
+
+@app.post("/rag/ask")
+async def rag_ask_endpoint(request: RAGAskRequest):
+    """RAG-powered natural language query with citations from municipal documents."""
+    try:
+        q = request.question.strip()
+        city = request.city or "san_francisco"
+
+        result = await rag_query(q, city)
+
+        return {
+            "question": q,
+            "city": city,
+            "answer": result["answer"],
+            "confidence": result["confidence"],
+            "citations": result["citations"],
+            "retrieved_chunks": result["retrieved_chunks"],
+            "material_type_filter": result["material_type_filter"]
+        }
+    except Exception as e:
+        print(f"RAG query error: {e}")
+        raise HTTPException(status_code=500, detail="RAG query failed")
+
+
+@app.get("/rag/health")
+async def rag_health():
+    """RAG system health check."""
+    from rag.monitor import rag_health_check
+    return await rag_health_check()
 
 
 @app.post("/feedback")
