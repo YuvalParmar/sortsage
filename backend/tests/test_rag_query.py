@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """RAG Query Tests for SortSage"""
+
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+
 import pytest
-import asyncio
 
 
 @pytest.mark.asyncio
@@ -14,7 +15,9 @@ async def test_rag_query_returns_cited_answer():
     """Test that RAG query returns structured answer with citations."""
     from rag.query import rag_query
 
-    result = await rag_query("Can I recycle PET bottles in San Francisco?", "san_francisco")
+    result = await rag_query(
+        "Can I recycle PET bottles in San Francisco?", "san_francisco"
+    )
 
     assert "answer" in result
     assert "confidence" in result
@@ -72,14 +75,14 @@ async def test_synthesize_answer():
             "chunk_text": "Plastic rules for San Francisco: PET #1: Accepted.",
             "source_title": "SF Plastic Rules",
             "source_url": "https://sf.gov/plastic",
-            "similarity": 0.85
+            "similarity": 0.85,
         },
         {
             "chunk_text": "Metal rules for San Francisco: Aluminum: Accepted.",
             "source_title": "SF Metal Rules",
             "source_url": "https://sf.gov/metal",
-            "similarity": 0.75
-        }
+            "similarity": 0.75,
+        },
     ]
 
     result = synthesize_answer("Can I recycle PET bottles?", chunks, "san_francisco")

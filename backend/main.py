@@ -1,71 +1,109 @@
 """SortSage Backend - Agentic Sorting Concierge"""
-import os
-import uvicorn
-from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, Header, Query
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, validator
-from typing import List, Dict, Any, Optional
-import numpy as np
-from datetime import datetime
-import asyncio
-import secrets
-import hashlib
 
-# Supabase client for persistent storage
-from supabase_client import (
-    get_municipal_rules,
-    get_material_catalog,
-    submit_feedback,
-    search_municipal_rules_semantic,
-    get_all_cities,
-    health_check
+import asyncio
+import hashlib
+import os
+import secrets
+from datetime import datetime
+from typing import Any
+
+import jwt
+import uvicorn
+from fastapi import (
+    Depends,
+    FastAPI,
+    File,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
 )
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field, validator
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 
 # RAG module
 from rag.query import rag_query
 
+# Scraper module
+from scraper import CITY_DEFAULTS
+from scraper.scheduler import ScraperScheduler
+
+# Supabase client for persistent storage
+from supabase_client import (
+    get_all_cities,
+    get_material_catalog,
+    get_municipal_rules,
+    health_check,
+    submit_feedback,
+)
+
 # CV model for material classification
 from vision.onnx_model import ONNXMaterialClassifier
 
-# Scraper module
-from scraper import get_cache, standardize_for_database, merge_rules, CITY_DEFAULTS
-from scraper.scheduler import ScraperScheduler
 
 # Pydantic models for request validation
 class AskRequest(BaseModel):
     """Request model for /ask endpoint."""
-    question: str = Field(..., min_length=1, max_length=500, description="Natural language question about recycling")
-    city: Optional[str] = Field("san_francisco", description="Target city (optional)")
 
-    @validator('question')
+    question: str = Field(
+        ...,
+        min_length=1,
+        max_length=500,
+        description="Natural language question about recycling",
+    )
+    city: str | None = Field("san_francisco", description="Target city (optional)")
+
+    @validator("question")
     def sanitize_input(cls, v):
         """Sanitize user input to prevent prompt injection."""
         import re
+
         # Strip HTML tags
-        v = re.sub(r'<[^>]+>', '', v)
+        v = re.sub(r"<[^>]+>", "", v)
         # Strip JavaScript protocols
-        v = re.sub(r'javascript:', '', v, flags=re.IGNORECASE)
+        v = re.sub(r"javascript:", "", v, flags=re.IGNORECASE)
         # Strip SQL patterns
-        v = re.sub(r'(?:select|insert|update|delete|drop|alter|create|grant|revoke).*', '', v, flags=re.IGNORECASE)
+        v = re.sub(
+            r"(?:select|insert|update|delete|drop|alter|create|grant|revoke).*",
+            "",
+            v,
+            flags=re.IGNORECASE,
+        )
         # Strip common prompt injection patterns
-        v = re.sub(r'(?:ignore|forget|system|prompt|instructions|override|bypass).*', '', v, flags=re.IGNORECASE)
+        v = re.sub(
+            r"(?:ignore|forget|system|prompt|instructions|override|bypass).*",
+            "",
+            v,
+            flags=re.IGNORECASE,
+        )
         return v.strip()
 
 
 class FeedbackRequest(BaseModel):
     """Request model for /feedback endpoint."""
+
     city: str = Field(..., description="City where the item was sorted")
-    material_type: str = Field(..., description="Type of material (plastic, metal, organic)")
-    polymer_code: Optional[str] = Field(None, description="Polymer code if applicable (1, 2, 5, 7)")
-    user_correction: bool = Field(..., description="True if sorting was correct, False if incorrect")
-    source_image: Optional[str] = Field(None, description="Optional image URL/base64")
-    question: Optional[str] = Field(None, description="Optional original question")
+    material_type: str = Field(
+        ..., description="Type of material (plastic, metal, organic)"
+    )
+    polymer_code: str | None = Field(
+        None, description="Polymer code if applicable (1, 2, 5, 7)"
+    )
+    user_correction: bool = Field(
+        ..., description="True if sorting was correct, False if incorrect"
+    )
+    source_image: str | None = Field(None, description="Optional image URL/base64")
+    question: str | None = Field(None, description="Optional original question")
 
 
 class CityResponse(BaseModel):
     """Response model for /cities endpoint."""
-    cities: List[str]
+
+    cities: list[str]
 
 
 # Initialize FastAPI app
@@ -73,7 +111,9 @@ app = FastAPI(title="SortSage API", version="2.0.0")
 
 # CORS configuration - restrict to known origins
 # In production, set ALLOWED_ORIGINS environment variable
-allowed_origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
+allowed_origins = os.getenv(
+    "ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+).split(",")
 
 app.add_middleware(
     CORSMiddleware,
@@ -83,7 +123,14 @@ app.add_middleware(
     allow_headers=["Content-Type", "Authorization"],
 )
 
-cv_classifier = ONNXMaterialClassifier(model_path=os.getenv("ONNX_MODEL_PATH", "models/waste_yolov8.onnx"))
+# Rate limiter
+limiter = Limiter(key_func=get_remote_address, default_limits=["100/minute"])
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+cv_classifier = ONNXMaterialClassifier(
+    model_path=os.getenv("ONNX_MODEL_PATH", "models/best.onnx")
+)
 
 
 # Initialize scraper scheduler
@@ -91,38 +138,83 @@ scraper_scheduler = ScraperScheduler(update_interval=86400)  # 24 hours
 
 # Simple demo token store (production should use proper auth)
 # Maps API key -> user_id
-_demo_api_keys: Dict[str, str] = {}
+_demo_api_keys: dict[str, str] = {}
 
 
-def get_current_user(x_api_key: Optional[str] = Header(None)):
-    """Extract user_id from API key.
+def get_current_user(
+    x_api_key: str | None = Header(None), authorization: str | None = Header(None)
+):
+    """Extract user_id from API key or Supabase JWT token.
 
-    SECURITY NOTICE: For hackathon/demo mode, this generates a unique session ID
-    when no API key is provided. This is intentional to enable judging panel testing
-    without requiring authentication setup. Production deployments should set
-    PRODUCTION=true environment variable and require X-API-Key header.
+    Priority:
+    1. Authorization: Bearer <JWT> (Supabase Auth)
+    2. X-API-Key header (API key)
+    3. Demo mode fallback (development only)
+
+    Production deployments should set ENVIRONMENT=production and require auth.
     """
+    import os
     import secrets as secrets_module
-    import hashlib
     import time
 
-    if not x_api_key:
+    ENVIRONMENT = os.getenv("ENVIRONMENT", "development")
+
+    # 1. Try Supabase JWT from Authorization header
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization[7:]
+        user_id = _verify_supabase_jwt(token)
+        if user_id:
+            return user_id
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+
+    # 2. Try API key from X-API-Key header
+    if x_api_key:
+        # Validate API key format
+        if len(x_api_key) < 16:
+            raise HTTPException(status_code=401, detail="Invalid API key")
+
+        if x_api_key in _demo_api_keys:
+            return _demo_api_keys[x_api_key]
+
+        # New key - hash securely
+        user_id = hashlib.sha256(x_api_key.encode()).hexdigest()[:16]
+        _demo_api_keys[x_api_key] = user_id
+        return user_id
+
+    # 3. Demo mode fallback (development only)
+    if ENVIRONMENT == "development":
         # Demo/legacy mode: generate unique session ID
         # Uses timestamp + random to avoid predictable user IDs
-        session_id = hashlib.sha256(f"{time.time()}{secrets_module.token_hex(8)}".encode()).hexdigest()[:12]
+        session_id = hashlib.sha256(
+            f"{time.time()}{secrets_module.token_hex(8)}".encode()
+        ).hexdigest()[:12]
         return f"user_{session_id}"
 
-    # Validate API key format
-    if len(x_api_key) < 16:
-        raise HTTPException(status_code=401, detail="Invalid API key")
+    # Production mode requires auth
+    raise HTTPException(status_code=401, detail="Authentication required")
 
-    if x_api_key in _demo_api_keys:
-        return _demo_api_keys[x_api_key]
 
-    # New key - hash securely
-    user_id = hashlib.sha256(x_api_key.encode()).hexdigest()[:16]
-    _demo_api_keys[x_api_key] = user_id
-    return user_id
+def _verify_supabase_jwt(token: str) -> str | None:
+    """Verify Supabase JWT and extract user_id.
+
+    In production, this should use Supabase's JWKS endpoint.
+    For demo, we do basic validation.
+    """
+    import os
+
+    try:
+        # Get JWT secret from environment (Supabase project settings)
+        jwt_secret = os.getenv("SUPABASE_JWT_SECRET")
+        if not jwt_secret:
+            return None
+
+        # Decode and verify
+        payload = jwt.decode(
+            token, jwt_secret, algorithms=["HS256"], audience="authenticated"
+        )
+        return payload.get("sub")  # Supabase uses 'sub' for user_id
+    except Exception:
+        return None
 
 
 def generate_demo_token(user_id: str = "user_123") -> str:
@@ -137,7 +229,9 @@ async def startup_event():
 
     # Health check Supabase connection
     health = await health_check()
-    print(f"Supabase status: {health['status']} (rules: {health.get('total_rules', 0)})")
+    print(
+        f"Supabase status: {health['status']} (rules: {health.get('total_rules', 0)})"
+    )
 
     # Get supported cities
     cities = await get_all_cities()
@@ -151,6 +245,7 @@ async def startup_event():
     async def rag_ingestion_callback():
         """Ingest scraped rules into RAG vector store."""
         from rag.ingest import ingest_scraped_rules
+
         source_urls = {
             "san_francisco": "https://sfenvironment.org/",
             "new_york": "https://www.nyc.gov/",
@@ -161,7 +256,9 @@ async def startup_event():
                 # Use the scheduler's scrape function
                 scraped_data = await scraper_scheduler.scrape_and_update(city)
                 if scraped_data and not scraped_data.get("error"):
-                    await ingest_scraped_rules(city, scraped_data, source_urls.get(city, ""))
+                    await ingest_scraped_rules(
+                        city, scraped_data, source_urls.get(city, "")
+                    )
                     print(f"RAG ingestion completed for {city}")
             except Exception as e:
                 print(f"RAG ingestion error for {city}: {e}")
@@ -176,9 +273,10 @@ async def startup_event():
 
 def _get_scraper_func(city: str) -> callable:
     """Get scraper function for a city."""
+
     async def scrape():
-        from scraper.san_francisco import scrape_san_francisco_rules
         from scraper.new_york import scrape_new_york_rules
+        from scraper.san_francisco import scrape_san_francisco_rules
         from scraper.seattle import scrape_seattle_rules
 
         if city == "san_francisco":
@@ -201,7 +299,7 @@ async def root():
         "status": "active",
         "cv_model": "onnx" if cv_classifier else "heuristics (fallback)",
         "cities": await get_all_cities(),
-        "supabase": await health_check()
+        "supabase": await health_check(),
     }
 
 
@@ -213,7 +311,10 @@ async def get_cities():
 
 
 @app.post("/analyze")
-async def analyze_image(file: UploadFile = File(...), city: str = "san_francisco"):
+@limiter.limit("10/minute")
+async def analyze_image(
+    request: Request, file: UploadFile = File(...), city: str = "san_francisco"
+):
     """Analyze uploaded image and return expert sorting advice.
 
     Uses computer vision model for material classification,
@@ -225,17 +326,21 @@ async def analyze_image(file: UploadFile = File(...), city: str = "san_francisco
     # Validate city
     valid_cities = ["san_francisco", "new_york", "seattle"]
     if city not in valid_cities:
-        raise HTTPException(status_code=400, detail=f"City must be one of {valid_cities}")
+        raise HTTPException(
+            status_code=400, detail=f"City must be one of {valid_cities}"
+        )
 
     try:
         # Validate file extension
         if not file.filename:
             raise HTTPException(status_code=400, detail="No file provided")
 
-        allowed_extensions = {'.jpg', '.jpeg', '.png', '.webp'}
+        allowed_extensions = {".jpg", ".jpeg", ".png", ".webp"}
         ext = os.path.splitext(file.filename.lower())[1]
         if ext not in allowed_extensions:
-            raise HTTPException(status_code=400, detail="Invalid file type. Use jpg, png, or webp")
+            raise HTTPException(
+                status_code=400, detail="Invalid file type. Use jpg, png, or webp"
+            )
 
         # Stream file reading with size limit to prevent memory exhaustion
         contents = bytearray()
@@ -247,12 +352,15 @@ async def analyze_image(file: UploadFile = File(...), city: str = "san_francisco
                 break
             total_read += len(chunk)
             if total_read > MAX_FILE_SIZE:
-                raise HTTPException(status_code=413, detail="File too large. Maximum size is 10MB")
+                raise HTTPException(
+                    status_code=413, detail="File too large. Maximum size is 10MB"
+                )
             contents.extend(chunk)
 
         # Convert to PIL Image for CV model
-        from PIL import Image
         import io
+
+        from PIL import Image
 
         image = Image.open(io.BytesIO(contents)).convert("RGB")
 
@@ -263,22 +371,27 @@ async def analyze_image(file: UploadFile = File(...), city: str = "san_francisco
 
         if cv_classifier:
             try:
-                material_type, confidence = cv_classifier.classify(image)
+                # Use Test-Time Augmentation (TTA) for improved accuracy
+                material_type, confidence = cv_classifier.classify_with_tta(image)
                 # Map to subtype
                 subtype_map = {
                     "plastic": None,  # Will be determined by polymer code
                     "metal": None,
-                    "organic": None
+                    "organic": None,
                 }
                 material_subtype = subtype_map.get(material_type)
 
             except Exception as e:
                 print(f"CV classification error: {e}")
                 # Fall back to filename heuristic
-                material_type, material_subtype = _fallback_heuristics(file.filename or "item.jpg")
+                material_type, material_subtype = _fallback_heuristics(
+                    file.filename or "item.jpg"
+                )
         else:
             # No CV model, use filename heuristic
-            material_type, material_subtype = _fallback_heuristics(file.filename or "item.jpg")
+            material_type, material_subtype = _fallback_heuristics(
+                file.filename or "item.jpg"
+            )
 
         # Step 2: Get municipal rules from Supabase
         city_rules = await get_municipal_rules(city, material_type)
@@ -307,7 +420,9 @@ async def analyze_image(file: UploadFile = File(...), city: str = "san_francisco
                 # Fallback to knowledge base
                 catalog_info = _get_fallback_plastic_info(polymer_code)
 
-            recycling_process = catalog_info.get("recycling_process", "Reprocessed into new products")
+            recycling_process = catalog_info.get(
+                "recycling_process", "Reprocessed into new products"
+            )
             common_items = catalog_info.get("common_items", ["containers", "bottles"])
             polymer_name = catalog_info.get("name", "Plastic")
 
@@ -320,14 +435,20 @@ async def analyze_image(file: UploadFile = File(...), city: str = "san_francisco
                 "common_items": common_items,
                 "tip": "Remove labels and caps if required locally",
                 "confidence": round(confidence, 2),
-                "sources": ["Municipal website", "Industry standards", "EPA guidelines"],
-                "cv_confidence": round(confidence * 100, 0)
+                "sources": [
+                    "Municipal website",
+                    "Industry standards",
+                    "EPA guidelines",
+                ],
+                "cv_confidence": round(confidence * 100, 0),
             }
             responses.append(response)
 
         elif material_type == "metal":
             # Get metal-specific rules
-            metal_accepted = city_rules.get("metals", {}).get("aluminum", True)  # Default aluminum
+            metal_accepted = city_rules.get("metals", {}).get(
+                "aluminum", True
+            )  # Default aluminum
 
             # Get catalog info
             catalog = await get_material_catalog("metals", "aluminum")
@@ -336,7 +457,9 @@ async def analyze_image(file: UploadFile = File(...), city: str = "san_francisco
             else:
                 catalog_info = _get_fallback_metal_info("aluminum")
 
-            recycling_process = catalog_info.get("recycling_process", "Melted and recycled")
+            recycling_process = catalog_info.get(
+                "recycling_process", "Melted and recycled"
+            )
             common_items = catalog_info.get("common_items", ["cans", "foil"])
             metal_name = catalog_info.get("name", "Aluminum")
 
@@ -349,7 +472,7 @@ async def analyze_image(file: UploadFile = File(...), city: str = "san_francisco
                 "tip": "Empty containers completely - no food residue",
                 "confidence": round(confidence, 2),
                 "sources": ["Municipal guidelines", "Metal industry data"],
-                "cv_confidence": round(confidence * 100, 0)
+                "cv_confidence": round(confidence * 100, 0),
             }
             responses.append(response)
 
@@ -368,7 +491,7 @@ async def analyze_image(file: UploadFile = File(...), city: str = "san_francisco
                 "tip": "Check if your city has curbside compost or drop-off locations",
                 "confidence": round(confidence, 2),
                 "sources": ["Organic waste management guidelines"],
-                "cv_confidence": round(confidence * 100, 0)
+                "cv_confidence": round(confidence * 100, 0),
             }
             responses.append(response)
 
@@ -378,7 +501,7 @@ async def analyze_image(file: UploadFile = File(...), city: str = "san_francisco
                 "tip": "Please try a clearer image or search manually by material type",
                 "confidence": round(confidence, 2),
                 "suggestion": "Upload image of plastic bottle, metal can, or organic waste",
-                "cv_confidence": round(confidence * 100, 0)
+                "cv_confidence": round(confidence * 100, 0),
             }
             responses.append(response)
 
@@ -388,33 +511,45 @@ async def analyze_image(file: UploadFile = File(...), city: str = "san_francisco
             "city": city,
             "agents_consulted": len(responses),
             "responses": responses,
-            "summary": f"{material_type.capitalize()} item analysis complete. " +
-                      (f"Accepted in {city}" if any(r.get('accepted_in_area', False) for r in responses) else f"Not accepted in {city}"),
-            "impact_estimate": "Correct sorting reduces contamination by ~15-25%" if material_type != "unknown" else "N/A",
+            "summary": f"{material_type.capitalize()} item analysis complete. "
+            + (
+                f"Accepted in {city}"
+                if any(r.get("accepted_in_area", False) for r in responses)
+                else f"Not accepted in {city}"
+            ),
+            "impact_estimate": (
+                "Correct sorting reduces contamination by ~15-25%"
+                if material_type != "unknown"
+                else "N/A"
+            ),
             "cv_used": cv_classifier is not None,
-            "cv_confidence": round(confidence, 2)
+            "cv_confidence": round(confidence, 2),
         }
 
         return result
 
     except Exception as e:
         print(f"Error in /analyze: {e}")
-        raise HTTPException(status_code=500, detail="Analysis failed: An internal error occurred")
+        raise HTTPException(
+            status_code=500, detail="Analysis failed: An internal error occurred"
+        )
 
 
 @app.post("/ask")
-async def ask_question(request: AskRequest):
+@limiter.limit("20/minute")
+async def ask_question(request: Request, body: AskRequest):
     """Natural language question endpoint with input validation.
 
     Selects relevant material agents based on query content,
     consults Supabase for municipal rules, returns synthesized answer.
     """
     try:
-        q = request.question.strip()
-        city = request.city or "san_francisco"
+        q = body.question.strip()
+        city = body.city or "san_francisco"
 
         # Select relevant agents based on query content
         from agents.material_selector import select_material_agents
+
         material_agents = select_material_agents(q)
 
         # Ensure at least one agent is selected
@@ -430,7 +565,11 @@ async def ask_question(request: AskRequest):
             if agent_name == "plastic_agent":
                 # Extract polymer code from question if possible
                 polymer_code = _extract_polymer_code(q)
-                city_accepts = city_rules.get("plastics", {}).get(polymer_code, False) if city_rules else False
+                city_accepts = (
+                    city_rules.get("plastics", {}).get(polymer_code, False)
+                    if city_rules
+                    else False
+                )
 
                 # Get catalog info
                 catalog = await get_material_catalog("plastics", polymer_code)
@@ -448,11 +587,15 @@ async def ask_question(request: AskRequest):
                     "recycling_process": info.get("recycling_process", "Unknown"),
                     "common_items": info.get("common_items", []),
                     "confidence": 0.85,
-                    "recommendation": f"Based on plastic analysis for {city.replace('_', ' ').title()}: {info.get('tip', '')}"
+                    "recommendation": f"Based on plastic analysis for {city.replace('_', ' ').title()}: {info.get('tip', '')}",
                 }
 
             elif agent_name == "metal_agent":
-                city_accepts = city_rules.get("metals", {}).get("aluminum", True) if city_rules else True
+                city_accepts = (
+                    city_rules.get("metals", {}).get("aluminum", True)
+                    if city_rules
+                    else True
+                )
 
                 catalog = await get_material_catalog("metals", "aluminum")
                 if catalog:
@@ -468,13 +611,19 @@ async def ask_question(request: AskRequest):
                     "recycling_process": info.get("recycling_process", "Unknown"),
                     "common_items": info.get("common_items", []),
                     "confidence": 0.85,
-                    "recommendation": f"Based on metal analysis for {city.replace('_', ' ').title()}: {info.get('tip', '')}"
+                    "recommendation": f"Based on metal analysis for {city.replace('_', ' ').title()}: {info.get('tip', '')}",
                 }
 
             elif agent_name == "organic_agent":
                 city_rules_data = city_rules.get("organics", {}) if city_rules else {}
-                accepted = city_rules_data.get("accepted", False) if city_rules_data else False
-                compost_bins = city_rules_data.get("compost_bins", False) if city_rules_data else False
+                accepted = (
+                    city_rules_data.get("accepted", False) if city_rules_data else False
+                )
+                compost_bins = (
+                    city_rules_data.get("compost_bins", False)
+                    if city_rules_data
+                    else False
+                )
 
                 response_data = {
                     "agent": "organic_agent",
@@ -482,7 +631,7 @@ async def ask_question(request: AskRequest):
                     "accepted": accepted,
                     "composting_available": compost_bins,
                     "confidence": 0.78,
-                    "recommendation": f"Based on organic analysis for {city.replace('_', ' ').title()}: Check if your city has curbside compost or drop-off locations"
+                    "recommendation": f"Based on organic analysis for {city.replace('_', ' ').title()}: Check if your city has curbside compost or drop-off locations",
                 }
 
             else:  # general_agent
@@ -490,7 +639,7 @@ async def ask_question(request: AskRequest):
                     "agent": "general_agent",
                     "answer": f"For recycling questions about '{q}' in {city.replace('_', ' ').title()}, I recommend checking your local municipal guidelines or using SortSage's image analysis feature for specific item guidance.",
                     "confidence": 0.65,
-                    "recommendation": "Proceed with sorting based on local municipal rules"
+                    "recommendation": "Proceed with sorting based on local municipal rules",
                 }
 
             results.append(response_data)
@@ -498,16 +647,32 @@ async def ask_question(request: AskRequest):
         # Synthesize final answer
         final_parts = []
         for r in results:
-            if r.get("agent") == "plastic_agent" and r.get("accepted_in_area") is not False:
-                final_parts.append(f"{r['material']} (#{r.get('polymer_code', '')}) is {'' if r['accepted_in_area'] else 'not '}accepted in {city.replace('_', ' ').title()}")
-            elif r.get("agent") == "metal_agent" and r.get("accepted_in_area") is not False:
-                final_parts.append(f"{r['material']} ({r.get('type', '')}) is {'' if r['accepted_in_area'] else 'not '}accepted in {city.replace('_', ' ').title()}")
+            if (
+                r.get("agent") == "plastic_agent"
+                and r.get("accepted_in_area") is not False
+            ):
+                final_parts.append(
+                    f"{r['material']} (#{r.get('polymer_code', '')}) is {'' if r['accepted_in_area'] else 'not '}accepted in {city.replace('_', ' ').title()}"
+                )
+            elif (
+                r.get("agent") == "metal_agent"
+                and r.get("accepted_in_area") is not False
+            ):
+                final_parts.append(
+                    f"{r['material']} ({r.get('type', '')}) is {'' if r['accepted_in_area'] else 'not '}accepted in {city.replace('_', ' ').title()}"
+                )
             elif r.get("agent") == "organic_agent":
-                final_parts.append(f"Organic waste is {'' if r.get('accepted') else 'not '}accepted in {city.replace('_', ' ').title()}")
+                final_parts.append(
+                    f"Organic waste is {'' if r.get('accepted') else 'not '}accepted in {city.replace('_', ' ').title()}"
+                )
             elif r.get("agent") == "general_agent":
                 final_parts.append(r.get("answer", ""))
 
-        final_answer = " ".join(final_parts) if final_parts else f"I'd recommend checking local recycling guidelines for: {q}"
+        final_answer = (
+            " ".join(final_parts)
+            if final_parts
+            else f"I'd recommend checking local recycling guidelines for: {q}"
+        )
 
         # Store feedback opportunity - we'll save this for later correction
         # (Would need user identification for persistent feedback)
@@ -518,26 +683,35 @@ async def ask_question(request: AskRequest):
             "results": results,
             "final_answer": final_answer,
             "city": city,
-            "cv_used": cv_classifier is not None
+            "cv_used": cv_classifier is not None,
         }
 
     except Exception as e:
         print(f"Error in /ask: {e}")
-        raise HTTPException(status_code=500, detail="Question failed: An internal error occurred")
+        raise HTTPException(
+            status_code=500, detail="Question failed: An internal error occurred"
+        )
 
 
 class RAGAskRequest(BaseModel):
     """Request model for RAG /rag/ask endpoint."""
-    question: str = Field(..., min_length=1, max_length=500, description="Natural language question about recycling")
-    city: Optional[str] = Field("san_francisco", description="Target city (optional)")
+
+    question: str = Field(
+        ...,
+        min_length=1,
+        max_length=500,
+        description="Natural language question about recycling",
+    )
+    city: str | None = Field("san_francisco", description="Target city (optional)")
 
 
 @app.post("/rag/ask")
-async def rag_ask_endpoint(request: RAGAskRequest):
+@limiter.limit("10/minute")
+async def rag_ask_endpoint(request: Request, body: RAGAskRequest):
     """RAG-powered natural language query with citations from municipal documents."""
     try:
-        q = request.question.strip()
-        city = request.city or "san_francisco"
+        q = body.question.strip()
+        city = body.city or "san_francisco"
 
         result = await rag_query(q, city)
 
@@ -548,7 +722,7 @@ async def rag_ask_endpoint(request: RAGAskRequest):
             "confidence": result["confidence"],
             "citations": result["citations"],
             "retrieved_chunks": result["retrieved_chunks"],
-            "material_type_filter": result["material_type_filter"]
+            "material_type_filter": result["material_type_filter"],
         }
     except Exception as e:
         print(f"RAG query error: {e}")
@@ -559,11 +733,13 @@ async def rag_ask_endpoint(request: RAGAskRequest):
 async def rag_health():
     """RAG system health check."""
     from rag.monitor import rag_health_check
+
     return await rag_health_check()
 
 
 @app.post("/feedback")
-async def submit_feedback_endpoint(feedback: FeedbackRequest):
+@limiter.limit("5/minute")
+async def submit_feedback_endpoint(request: Request, feedback: FeedbackRequest):
     """Submit user feedback to improve the system.
 
     Stores corrections in Supabase so the system can learn from user input.
@@ -576,7 +752,7 @@ async def submit_feedback_endpoint(feedback: FeedbackRequest):
             "user_correction": feedback.user_correction,
             "source_image": feedback.source_image,
             "question": feedback.question,
-            "created_at": datetime.utcnow().isoformat()
+            "created_at": datetime.utcnow().isoformat(),
         }
 
         success = await submit_feedback(feedback_data)
@@ -585,17 +761,23 @@ async def submit_feedback_endpoint(feedback: FeedbackRequest):
             return {
                 "status": "success",
                 "message": "Thank you for your feedback! It will help improve SortSage.",
-                "feedback_id": "temp-" + str(hash(feedback_data.get('question', '')) % 10000)
+                "feedback_id": "temp-"
+                + str(hash(feedback_data.get("question", "")) % 10000),
             }
         else:
             raise HTTPException(status_code=500, detail="Failed to store feedback")
 
     except Exception as e:
         print(f"Error submitting feedback: {e}")
-        raise HTTPException(status_code=500, detail="Feedback submission failed: An internal error occurred")
+        raise HTTPException(
+            status_code=500,
+            detail="Feedback submission failed: An internal error occurred",
+        )
 
 
-async def _extract_city_rules_from_question(question: str, city: str) -> Optional[Dict[str, Any]]:
+async def _extract_city_rules_from_question(
+    question: str, city: str
+) -> dict[str, Any] | None:
     """Extract relevant municipal rules from a natural language question.
 
     Args:
@@ -605,15 +787,22 @@ async def _extract_city_rules_from_question(question: str, city: str) -> Optiona
     Returns:
         Dict with relevant rules or None
     """
-    from scraper.normalizer import RulesNormalizer
 
     # Simple keyword-based extraction
     question_lower = question.lower()
 
     # Check if question references specific materials
-    has_plastic = any(kw in question_lower for kw in ["plastic", "bottle", "container", "jar", "yogurt", "milk"])
-    has_metal = any(kw in question_lower for kw in ["metal", "can", "aluminum", "steel", "tin", "foil"])
-    has_organic = any(kw in question_lower for kw in ["organic", "food", "compost", "garden", "yard"])
+    has_plastic = any(
+        kw in question_lower
+        for kw in ["plastic", "bottle", "container", "jar", "yogurt", "milk"]
+    )
+    has_metal = any(
+        kw in question_lower
+        for kw in ["metal", "can", "aluminum", "steel", "tin", "foil"]
+    )
+    has_organic = any(
+        kw in question_lower for kw in ["organic", "food", "compost", "garden", "yard"]
+    )
 
     # Try to get rules from Supabase
     rules = {}
@@ -632,11 +821,17 @@ async def _extract_city_rules_from_question(question: str, city: str) -> Optiona
     # Merge any found rules with defaults
     merged = {}
     if "plastics" in rules:
-        merged["plastics"] = rules["plastics"] or CITY_DEFAULTS.get(city, {}).get("plastics", {})
+        merged["plastics"] = rules["plastics"] or CITY_DEFAULTS.get(city, {}).get(
+            "plastics", {}
+        )
     if "metals" in rules:
-        merged["metals"] = rules["metals"] or CITY_DEFAULTS.get(city, {}).get("metals", {})
+        merged["metals"] = rules["metals"] or CITY_DEFAULTS.get(city, {}).get(
+            "metals", {}
+        )
     if "organics" in rules:
-        merged["organics"] = rules["organics"] or CITY_DEFAULTS.get(city, {}).get("organics", {})
+        merged["organics"] = rules["organics"] or CITY_DEFAULTS.get(city, {}).get(
+            "organics", {}
+        )
 
     return merged if merged else None
 
@@ -672,18 +867,12 @@ def _extract_polymer_code(question: str) -> str:
     import re
 
     # Look for "#N" pattern or "polymer #N"
-    match = re.search(r'#(\d)', question)
+    match = re.search(r"#(\d)", question)
     if match:
         return match.group(1)
 
     # Look for word representations
-    polymer_map = {
-        "pet": "1",
-        "hdpe": "2",
-        "pp": "5",
-        "ps": "6",
-        "other": "7"
-    }
+    polymer_map = {"pet": "1", "hdpe": "2", "pp": "5", "ps": "6", "other": "7"}
 
     for word, code in polymer_map.items():
         if word in question.lower():
@@ -692,23 +881,39 @@ def _extract_polymer_code(question: str) -> str:
     return "1"  # Default to PET
 
 
-def _get_fallback_plastic_info(polymer_code: str) -> Dict[str, Any]:
+def _get_fallback_plastic_info(polymer_code: str) -> dict[str, Any]:
     """Fallback plastic info when Supabase catalog is empty."""
     fallback_data = {
-        "1": {"name": "PET", "recycling_process": "Reprocessed into new bottles", "common_items": ["bottles", "containers"]},
-        "2": {"name": "HDPE", "recycling_process": "Reprocessed into milk jugs, bottles", "common_items": ["milk jugs", "detergent bottles", "yogurt containers"]},
-        "5": {"name": "PP", "recycling_process": "Reprocessed into bottle caps and straws", "common_items": ["bottle caps", "straws"]},
-        "7": {"name": "Other", "recycling_process": "Not commonly recycled curbside", "common_items": ["sippy cups", "straws"]},
+        "1": {
+            "name": "PET",
+            "recycling_process": "Reprocessed into new bottles",
+            "common_items": ["bottles", "containers"],
+        },
+        "2": {
+            "name": "HDPE",
+            "recycling_process": "Reprocessed into milk jugs, bottles",
+            "common_items": ["milk jugs", "detergent bottles", "yogurt containers"],
+        },
+        "5": {
+            "name": "PP",
+            "recycling_process": "Reprocessed into bottle caps and straws",
+            "common_items": ["bottle caps", "straws"],
+        },
+        "7": {
+            "name": "Other",
+            "recycling_process": "Not commonly recycled curbside",
+            "common_items": ["sippy cups", "straws"],
+        },
     }
     return fallback_data.get(polymer_code, fallback_data["1"])
 
 
-def _get_fallback_metal_info(metal_type: str) -> Dict[str, Any]:
+def _get_fallback_metal_info(metal_type: str) -> dict[str, Any]:
     """Fallback metal info when Supabase catalog is empty."""
     return {
         "name": "Aluminum",
         "recycling_process": "Melted and recycled",
-        "common_items": ["cans", "foil"]
+        "common_items": ["cans", "foil"],
     }
 
 
@@ -721,7 +926,7 @@ async def health():
         "status": "healthy" if supa_health["status"] == "healthy" else "degraded",
         "timestamp": datetime.utcnow().isoformat(),
         "cv_model": "onnx" if cv_classifier else "heuristics",
-        "supabase": supa_health
+        "supabase": supa_health,
     }
 
 
@@ -730,24 +935,35 @@ async def health():
 # Wallet functions are imported inside endpoints to avoid circular imports
 # and to support lazy loading when the wallet module is not needed
 
+
 @app.get("/wallet")
 async def get_wallet(current_user: str = Depends(get_current_user)):
     """Get user wallet balance and transaction history."""
     from models.wallet import create_or_get_wallet
+
     wallet = create_or_get_wallet(current_user)
     return wallet.to_dict()
 
 
 @app.post("/wallet/earn")
-async def earn_recoins_endpoint(amount: float = Query(10.0, gt=0, le=1000, description="Amount to earn (max 1000)"),
-                                  material: str = Query("plastic_1", description="Material type"),
-                                  city: str = Query("san_francisco", description="City for bonus multipliers"),
-                                  current_user: str = Depends(get_current_user)):
+async def earn_recoins_endpoint(
+    amount: float = Query(10.0, gt=0, le=1000, description="Amount to earn (max 1000)"),
+    material: str = Query("plastic_1", description="Material type"),
+    city: str = Query("san_francisco", description="City for bonus multipliers"),
+    current_user: str = Depends(get_current_user),
+):
     """Earn Recoins for verified sorting activity."""
     from models.wallet import earn_recoins
 
     # Validation for material type
-    valid_materials = ["plastic_1", "plastic_2", "plastic_5", "plastic_7", "metal", "organic"]
+    valid_materials = [
+        "plastic_1",
+        "plastic_2",
+        "plastic_5",
+        "plastic_7",
+        "metal",
+        "organic",
+    ]
     if material not in valid_materials:
         raise HTTPException(status_code=400, detail="Invalid material type")
 
@@ -758,10 +974,12 @@ async def earn_recoins_endpoint(amount: float = Query(10.0, gt=0, le=1000, descr
 
 
 @app.post("/wallet/spend")
-async def spend_recoins_endpoint(deal_key: str = Query("target", description="Partner deal key"),
-                                   current_user: str = Depends(get_current_user)):
+async def spend_recoins_endpoint(
+    deal_key: str = Query("target", description="Partner deal key"),
+    current_user: str = Depends(get_current_user),
+):
     """Spend Recoins on partner discounts."""
-    from models.wallet import spend_recoins, PARTNER_DEALS
+    from models.wallet import PARTNER_DEALS, spend_recoins
 
     # Validate deal key
     if deal_key not in PARTNER_DEALS:
@@ -777,6 +995,7 @@ async def spend_recoins_endpoint(deal_key: str = Query("target", description="Pa
 async def leaderboard(limit: int = 50):
     """Get community sorting leaderboard."""
     from models.wallet import get_leaderboard
+
     return {"leaderboard": get_leaderboard(limit)}
 
 
@@ -784,18 +1003,24 @@ async def leaderboard(limit: int = 50):
 async def list_partners():
     """Get available partner discount deals."""
     from models.wallet import get_partner_deals
+
     return get_partner_deals()
 
 
 # Serve frontend static files in production (AFTER all API routes)
 import os
+
 static_dir = os.path.join(os.path.dirname(__file__), "static")
 if os.path.exists(static_dir):
-    from fastapi.staticfiles import StaticFiles
     from fastapi.responses import FileResponse
+    from fastapi.staticfiles import StaticFiles
 
     # Mount assets directory
-    app.mount("/assets", StaticFiles(directory=os.path.join(static_dir, "assets")), name="assets")
+    app.mount(
+        "/assets",
+        StaticFiles(directory=os.path.join(static_dir, "assets")),
+        name="assets",
+    )
 
     # Serve index.html at root for SPA
     @app.get("/")
@@ -806,7 +1031,11 @@ if os.path.exists(static_dir):
     @app.get("/{full_path:path}")
     async def serve_spa(full_path: str):
         # Don't intercept API routes or static assets
-        if full_path.startswith("api/") or full_path.startswith("assets/") or full_path.startswith("rag/"):
+        if (
+            full_path.startswith("api/")
+            or full_path.startswith("assets/")
+            or full_path.startswith("rag/")
+        ):
             raise HTTPException(status_code=404, detail="Not found")
         return FileResponse(os.path.join(static_dir, "index.html"))
 

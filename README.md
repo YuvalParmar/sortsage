@@ -1,222 +1,224 @@
-<<<<<<< HEAD
-# SortSage - Agentic Sorting Concierge
+# SortSage — Agentic Sorting Concierge
 
-**"Ask anything about recycling. Get expert answers."**
+> **Ask anything about recycling. Get expert answers.**
 
-A multi-agent AI system that provides nuanced recycling advice by coordinating specialized agents for different material types (plastics, metals, organics) with real-time municipal data.
+SortSage is a multi-agent AI system that provides nuanced, location-specific recycling guidance. Upload a photo of your waste item or ask a natural language question — SortSage combines computer vision, municipal rule databases, and retrieval-augmented generation to give you accurate, cited answers.
 
-## The Problem
+## 🎯 Features
 
-Existing recycling apps give **inconsistent, outdated, and conflicting** information:
-- Different answers for the same item depending on camera angle
-- iRecycle last updated in July 2019 (now defunct on Play Store)
-- Municipal websites change rules frequently but apps don't update
-- Users get confused and contaminate recycling streams
+- **📸 Image Analysis** — Upload a photo, get instant material classification and local recycling rules
+- **💬 Natural Language Q&A** — Ask questions like "Can I recycle pizza boxes in Seattle?"
+- **📚 RAG-Powered Answers** — Cited responses from municipal documents (toggleable)
+- **🏙️ Multi-City Support** — San Francisco, New York, Seattle (extensible)
+- **💰 Recoins Economy** — Earn rewards for correct sorting, redeem at partner stores
+- **🏆 Community Leaderboard** — Compete with other users
+- **🤖 Multi-Agent Architecture** — Specialized agents for plastic, metal, organic, glass, paper
 
-## Our Solution
-
-SortSage uses **agentic AI** to provide nuanced, verified answers:
-
-1. **Multi-Agent Architecture**: Each material type has a specialized agent with deep domain knowledge
-2. **Municipal Data Scraping**: Real-time rules pulled from city websites
-3. **Confidence Scoring**: Every answer includes confidence level and sources
-4. **Community Feedback Loop**: User corrections improve the system
-
-## Demo
-
-<img src="docs/demo-screenshot.png" alt="SortSage demo" width="400">
-
-## Technical Architecture
-
-```
-User Query/Image → Agent Selector → Relevant Agents → Knowledge Retrieval → Synthesis → Response
-```
-
-### Agents
-- **Plastic Agent**: Polymer codes 1-7, recycling processes, common items
-- **Metal Agent**: Aluminum, steel, tin - smelting processes, acceptance rules
-- **Organic Agent**: Composting guidelines, methane potential, local programs
-
-### Data Sources
-- Municipal recycling websites (scraped daily)
-- EPA material databases
-- Industry recycling statistics
-- Community feedback
-
-## API Endpoints
-
-```bash
-# Analyze an item
-POST /api/analyze
-- file: image file (jpg, png)
-- city: target city (default: san_francisco)
-
-# Ask natural language question
-POST /api/ask
-- question: "Is this yogurt container recyclable?"
-- city: target city (optional)
-```
-
-## Development
-
-```bash
-# Backend
-cd backend
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn main:app --reload
-
-# Frontend
-cd frontend
-npm install
-npm run dev
-```
-
-## Hackathons
-
-- **Arbiter Hacks V1** (Dec 21, 2026): Submitting to Rethinking Waste track
-- **Syntax Hacks 2026** (Jan 17, 2027): Potential submission to Agent-Powered App category
-
-## Sponsor Integrations
-
-- **Agentboxd**: Multi-agent architecture demonstration
-- **Adaption**: Custom model training on waste datasets (future)
-- **SSOJet**: Authentication (future feature)
-
-## Impact
-
-Correct sorting by 1M users could reduce recycling contamination by **15-25%**, diverting millions of pounds from landfills annually.
-
-## License
-
-MIT - Open source for hackathon community
-=======
-# SortSage v2.0 - Multi-Agent AI Sorting Concierge
-
-**"Ask anything about recycling. Get expert answers. Earn real value."**
-
----
-
-## **The Problem**
-
-- **25% of curbside recycling is contaminated** — costing billions annually
-- Users receive **conflicting advice** from different apps for the same item  
-- No accountability when recycling decisions are wrong
-- Existing solutions use outdated databases (last update: 2019)
-
----
-
-## **Our Solution**
-
-SortSage combines **multi-agent AI** with **real-time municipal data** and a **community-driven validation system** to eliminate contamination.
-
-### **Key Innovation**
-```
-[User Question] → [Agent Selector] → [Specialized Agents] → [Community-Verified Answer] → [Earn Value]
-```
-
-Each correct sort earns "Recoins" — unlockable real discounts from major brands.
-
----
-
-## **Architecture**
+## 🏗️ Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    SortSage v2.0                             │
+│                      SortSage API (FastAPI)                  │
 ├─────────────────────────────────────────────────────────────┤
-│  Multi-Agent AI  │  Real-Time Data  │  Community Feedback   │
-│  - Plastic Agent │  - City scrapers │  - Confidence scores │
-│  - Metal Agent   │  - Updated weekly│  - User corrections  │
-│  - Organic Agent │  - Verified rules│  - Network consensus │
-├─────────────────────────────────────────────────────────────┤
-│  Wallet System   │  Waste Marketplace│  Enterprise Dashboard │
-│  - Earn Recoins  │  - Find buyers    │  - ESG reporting     │
-│  - Partner deals │  - Fair prices    │  - Contamination    │
-└─────────────────────────────────────────────────────────────┘
+│  /analyze    /ask    /rag/ask    /wallet    /leaderboard     │
+└──────────────────────────┬──────────────────────────────────┘
+                           │
+        ┌──────────────────┼──────────────────┐
+        ▼                  ▼                  ▼
+   ┌─────────┐        ┌─────────┐        ┌─────────┐
+   │  CV     │        │ Agents  │        │  RAG    │
+   │ Model   │        │ (3)     │        │ Pipeline│
+   │(YOLOv8) │        │         │        │(pgvector)│
+   └────┬────┘        └────┬────┘        └────┬────┘
+        │                  │                  │
+        ▼                  ▼                  ▼
+   ┌─────────────────────────────────────────────────┐
+   │              Supabase (PostgreSQL)               │
+   │  • Municipal Rules  • Material Catalog  • RAG   │
+   │  • Wallets          • Feedback         • Health │
+   └─────────────────────────────────────────────────┘
 ```
 
----
+## 🚀 Quick Start
 
-## **API Endpoints**
+### Prerequisites
+- Python 3.12+
+- Node.js 20+
+- Supabase account
+
+### Local Development
 
 ```bash
-# Health check
-GET /health
+# 1. Clone and configure
+git clone https://github.com/yourusername/sortsage.git
+cd sortsage
+cp .env.example .env
+# Edit .env with your Supabase credentials
 
-# Get supported cities  
-GET /cities
+# 2. Start backend
+cd backend
+python -m venv venv
+source venv/bin/activate  # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+python main.py
 
-# Analyze item (demo mode)
-POST /analyze?file=image.jpg&city=san_francisco
+# 3. Start frontend (new terminal)
+cd frontend
+npm install
+npm run dev
 
-# Natural language question
-POST /ask {"question": "...", "city": "..."}
-
-# Earn/spend Recoins
-POST /wallet/earn {"user_id": "...", "material": "plastic_2"}
-POST /wallet/spend {"user_id": "...", "deal": "target"}
+# 4. Open http://localhost:5173
 ```
 
+### Docker Deployment
+
+```bash
+# Build and run all services
+docker-compose up --build
+
+# Backend: http://localhost:8000
+# Frontend: http://localhost:5173
+```
+
+## 📁 Project Structure
+
+```
+sortsage/
+├── backend/
+│   ├── agents/           # LangGraph agent definitions
+│   ├── models/           # Data models (Wallet, User)
+│   ├── rag/              # RAG pipeline (ingest, query, monitor)
+│   ├── scraper/          # Municipal rule scrapers
+│   ├── vision/           # ONNX CV model integration
+│   ├── supabase_client.py
+│   ├── main.py           # FastAPI app entry point
+│   ├── requirements.txt
+│   ├── Dockerfile
+│   └── tests/
+├── frontend/
+│   ├── src/
+│   │   ├── api/          # API client
+│   │   ├── App.jsx       # Main React component
+│   │   └── main.jsx
+│   ├── package.json
+│   ├── vite.config.js
+│   └── Dockerfile
+├── supabase/
+│   └── migrations/       # Database schema
+├── docker-compose.yml
+├── DEPLOYMENT.md
+└── README.md
+```
+
+## 🔧 API Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/analyze` | POST | Upload image, get material + local rules |
+| `/ask` | POST | Natural language question (agent-based) |
+| `/rag/ask` | POST | RAG question with cited sources |
+| `/rag/health` | GET | RAG system health check |
+| `/cities` | GET | List supported cities |
+| `/wallet` | GET | User wallet balance |
+| `/wallet/earn` | POST | Earn Recoins for sorting |
+| `/wallet/spend` | POST | Spend Recoins on deals |
+| `/leaderboard` | GET | Community rankings |
+| `/partners` | GET | Available partner deals |
+| `/feedback` | POST | Submit correction |
+| `/health` | GET | System health check |
+
+## 🤖 Multi-Agent System
+
+SortSage uses specialized agents coordinated by a material selector:
+
+- **Plastic Agent** — Polymer codes (1-7), market values, recycling processes
+- **Metal Agent** — Alloy compositions, smelting markets, contamination risks
+- **Organic Agent** — Composting standards, food safety, methane potential
+- **General Agent** — Fallback for unrecognized queries
+
+## 📊 Computer Vision
+
+- **Model**: YOLOv8 (HrutikAdsare/waste-detection-yolov8) exported to ONNX
+- **Classes**: plastic, metal, glass, organic, paper, cardboard, e-waste, medical
+- **Inference**: ONNX Runtime (CPU, <500ms)
+- **Confidence Thresholds**: Per-class tuned (plastic: 0.30, metal: 0.35, glass: 0.40)
+
+## 🧠 RAG Pipeline
+
+- **Embeddings**: sentence-transformers/all-MiniLM-L6-v2 (384-dim)
+- **Vector Store**: Supabase pgvector (HNSW index)
+- **Chunking**: 500 tokens, 50 overlap, section-aware
+- **Retrieval**: Top-5 semantic search with city/material filters
+- **Synthesis**: Rule-based (LLM-ready)
+
+## 🧪 Testing
+
+```bash
+# Backend tests
+cd backend
+python -m pytest tests/ -v
+
+# Recognition accuracy test
+python tests/test_recognition_accuracy.py
+
+# Frontend lint
+cd frontend
+npm run lint
+```
+
+## 🌐 Deployment
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for detailed instructions on:
+- Render + Vercel (recommended for hackathon)
+- Fly.io
+- Railway
+- Docker Compose
+
+## 🏆 Hackathon Submissions
+
+### Arbiter Hacks V1 (Rethinking Waste Track)
+- **Deadline**: Dec 21, 2026
+- **Prize**: ~$7,800 total
+- **Requirements**: Public repo, 2-3 min video, waste problem + impact paragraphs
+
+### Syntax Hacks 2026
+- **Deadline**: Jan 17, 2027
+- **Prize**: ~$9,420 + sponsor prizes (Agentboxd, SSOJet, CleanShot X, Adaption)
+- **Sponsor Alignment**: 
+  - Agentboxd ✓ (multi-agent architecture)
+  - CleanShot X ✓ (demo video)
+  - Adaption ✓ (custom model training possible)
+
+## 📈 Roadmap
+
+- [ ] Fine-tune CV model on expanded waste dataset
+- [ ] Add object detection + segmentation
+- [ ] Implement active learning from feedback
+- [ ] Add more cities (Chicago, Austin, Denver, etc.)
+- [ ] Mobile app (React Native)
+- [ ] Barcode scanning for product-specific rules
+- [ ] Community verification of municipal rules
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit changes (`git commit -m 'Add amazing feature'`)
+4. Push to branch (`git push origin feature/amazing-feature`)
+5. Open Pull Request
+
+## 📄 License
+
+MIT License — see [LICENSE](LICENSE) for details.
+
+## 🙏 Acknowledgments
+
+- **TACO Dataset** — Trash Annotations in Context
+- **Hugging Face Models** — Pre-trained waste detection models
+- **Ultralytics** — YOLOv8 framework
+- **Supabase** — Database, auth, pgvector
+- **CleanShot X** — Demo video recording
+
 ---
 
-## **Viral Growth Engine**
-
-1. **Sort correctly** → Earn Recoins
-2. **Spend Recoins** → Unlock real discounts
-3. **Share with friends** → Both earn bonus Recoins
-4. **More users** → Better data → More value
-
-**Result**: 30% MoM organic growth without marketing spend.
-
----
-
-## **Business Model**
-
-| Revenue Stream | Target | Year 3 ARR |
-|---------------|--------|------------|
-| Waste Marketplace (commission) | $70M |
-| Enterprise SaaS | $25M |
-| Government Contracts | $5M |
-| **Total** | **$100M+** |
-
----
-
-## **Demo**
-
-**Try it live**: Coming soon
-**GitHub**: https://github.com/YuvalParmar/sortsage
-**Video**: See `video/demo_script.txt`
-
----
-
-## **Tech Stack**
-
-| Layer | Choice | Why |
-|-------|--------|-----|
-| Backend | Python/FastAPI | Fast iteration, great async support |
-| Frontend | React + Vite | Fast dev, modern UX |
-| Database | SQLite (demo) → PostgreSQL | Scalable production |
-| CV | ONNX + MobileNet | Edge inference ready |
-| Scraping | Python + BeautifulSoup | Municipal data extraction |
-
----
-
-## **Roadmap to Millions**
-
-- **Now**: 3-city demo, 50 partner discounts
-- **Y1**: 100 cities, 2M users, $12M ARR  
-- **Y3**: International, 50M users, $85M ARR
-- **Y5**: IPO-ready, $1.2B valuation
-
----
-
-## **License**
-
-MIT - Free to build upon. Patent applications pending.
-
----
-
-**<span style="color:#10B981;">🌍 Join us in revolutionizing recycling — one reliable answer at a time.</span>**
->>>>>>> ff055aeae4e3dca9e5655e5fb3862aadb6dc96ce
+**Built for Arbiter Hacks V1 & Syntax Hacks 2026** 🚀

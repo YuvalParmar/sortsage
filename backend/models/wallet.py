@@ -1,173 +1,193 @@
-"""User Wallet & Rewards System - Autonomous Growth Engine"""
+"""Wallet and Recoins Economy for SortSage
 
+Simple in-memory wallet system for demo/hackathon purposes.
+Production should use persistent database storage.
+"""
+
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Dict, Any, Optional
-from collections import defaultdict
-import uuid
+from typing import Any
+
 
 @dataclass
-class Transaction:
-    id: str
-    user_id: str
-    amount: float
-    type: str  # 'earned', 'spent', 'bonus'
-    reference: str
-    timestamp: str
-    description: str = ""
+class Wallet:
+    """User wallet with Recoins balance."""
 
-@dataclass
-class UserWallet:
     user_id: str
     balance: float = 0.0
-    lifetime_earned: float = 0.0
-    total_spent: float = 0.0
-    transactions: list = field(default_factory=list)
+    transactions: list[dict[str, Any]] = field(default_factory=list)
+    created_at: str = field(default_factory=lambda: datetime.utcnow().isoformat())
+    updated_at: str = field(default_factory=lambda: datetime.utcnow().isoformat())
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "user_id": self.user_id,
             "balance": self.balance,
-            "lifetime_earned": self.lifetime_earned,
-            "total_spent": self.total_spent,
-            "transaction_count": len(self.transactions),
-            "last_updated": datetime.now().isoformat()
+            "transactions": self.transactions,
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
         }
 
-# In-memory wallet store (production: PostgreSQL + Redis)
-_wallets: Dict[str, UserWallet] = {}
-_transactions: list = []
 
-# Partner discount catalog
-PARTNER_DEALS = {
-    "target": {"name": "Target", "discount": 10, "currency": "Recoins", "items": ["electronics", "home"]},
-    "whole_food": {"name": "Whole Foods", "discount": 15, "currency": "Recoins", "items": ["organic", "groceries"]},
-    "uber": {"name": "Uber", "discount": 20, "currency": "Recoins", "items": ["transport"]},
-    "amazon": {"name": "Amazon", "discount": 5, "currency": "Recoins", "items": ["everything"]}
+# In-memory storage (replace with database in production)
+_wallets: dict[str, Wallet] = {}
+
+
+# Material earning rates (Recoins per item)
+MATERIAL_RATES = {
+    "plastic_1": 10.0,  # PET
+    "plastic_2": 8.0,  # HDPE
+    "plastic_5": 5.0,  # PP
+    "plastic_7": 3.0,  # Other
+    "metal": 15.0,  # Aluminum/steel
+    "organic": 5.0,  # Food waste
 }
 
-def create_or_get_wallet(user_id: str) -> UserWallet:
-    """Get or create user wallet"""
+# City multipliers (bonus for certain cities)
+CITY_MULTIPLIERS = {
+    "san_francisco": 1.2,
+    "new_york": 1.1,
+    "seattle": 1.15,
+}
+
+# Partner deals for spending Recoins
+PARTNER_DEALS = {
+    "target": {
+        "name": "Target",
+        "description": "10% off grocery purchase",
+        "cost": 100.0,
+        "discount": "10%",
+        "category": "retail",
+    },
+    "whole_foods": {
+        "name": "Whole Foods",
+        "description": "$5 off $25+ purchase",
+        "cost": 75.0,
+        "discount": "$5 off $25",
+        "category": "grocery",
+    },
+    "amazon": {
+        "name": "Amazon",
+        "description": "$10 credit for eco-friendly products",
+        "cost": 150.0,
+        "discount": "$10 credit",
+        "category": "online",
+    },
+    "local_cafe": {
+        "name": "Local Eco Cafe",
+        "description": "Free reusable cup with drink",
+        "cost": 30.0,
+        "discount": "Free cup",
+        "category": "food",
+    },
+}
+
+
+def create_or_get_wallet(user_id: str) -> Wallet:
+    """Create or retrieve user wallet."""
     if user_id not in _wallets:
-        _wallets[user_id] = UserWallet(user_id=user_id)
+        _wallets[user_id] = Wallet(user_id=user_id)
     return _wallets[user_id]
 
-def earn_recoins(user_id: str, amount: float, material: str, city: str) -> Dict[str, Any]:
-    """Earn recoins for correct sorting - the viral hook"""
+
+def earn_recoins(
+    user_id: str,
+    amount: float = 10.0,
+    material: str = "plastic_1",
+    city: str = "san_francisco",
+) -> dict[str, Any]:
+    """Earn Recoins for verified sorting activity."""
     wallet = create_or_get_wallet(user_id)
 
-    # More valuable for materials that are usually rejected
-    bonus_multipliers = {
-        "plastic_7": 3.0,
-        "plastic_5": 2.0,
-        "plastic_1": 0.5,
-        "metal": 1.5,
-        "organic": 1.0
+    # Validate material
+    if material not in MATERIAL_RATES:
+        return {"error": f"Invalid material: {material}"}
+
+    # Calculate earnings with city multiplier
+    base_rate = MATERIAL_RATES[material]
+    multiplier = CITY_MULTIPLIERS.get(city, 1.0)
+    earnings = base_rate * multiplier
+
+    # Cap at requested amount
+    earnings = min(earnings, amount)
+
+    # Update wallet
+    wallet.balance += earnings
+    wallet.updated_at = datetime.utcnow().isoformat()
+
+    # Record transaction
+    transaction = {
+        "id": str(uuid.uuid4())[:8],
+        "type": "earn",
+        "amount": earnings,
+        "material": material,
+        "city": city,
+        "timestamp": wallet.updated_at,
+        "balance_after": wallet.balance,
     }
-
-    multiplier = 1.0
-    for key, mult in bonus_multipliers.items():
-        if key == material:  # FIX: Strict equality instead of substring matching
-            multiplier = mult
-            break
-
-    # FIX: Validate amount is positive
-    if amount <= 0:
-        return {"error": "Amount must be positive"}
-
-    final_amount = amount * multiplier
-    wallet.balance += final_amount
-    wallet.lifetime_earned += final_amount
-
-    transaction = Transaction(
-        id=str(uuid.uuid4()),
-        user_id=user_id,
-        amount=final_amount,
-        type="earned",
-        reference=f"sorted_{material}",
-        timestamp=datetime.now().isoformat(),
-        description=f"Earned {final_amount:.1f} Recoins for {material}"
-    )
     wallet.transactions.append(transaction)
 
     return {
-        "wallet": wallet.to_dict(),
-        "transaction": transaction.__dict__,
-        "bonus_multiplier": multiplier,
-        "total_earned": wallet.balance
+        "status": "success",
+        "earned": earnings,
+        "new_balance": wallet.balance,
+        "transaction": transaction,
     }
 
-def spend_recoins(user_id: str, deal_key: str, quantity: float = 1) -> Dict[str, Any]:
-    """Spend recoins on partner deals"""
-    if deal_key not in PARTNER_DEALS:
-        return {"error": "Invalid deal"}
 
-    # FIX: Validate quantity is positive
-    if quantity <= 0:
-        return {"error": "Invalid quantity"}
+def spend_recoins(user_id: str, deal_key: str) -> dict[str, Any]:
+    """Spend Recoins on partner discounts."""
+    wallet = create_or_get_wallet(user_id)
+
+    if deal_key not in PARTNER_DEALS:
+        return {"error": f"Invalid deal: {deal_key}"}
 
     deal = PARTNER_DEALS[deal_key]
-    cost = deal["discount"] * quantity
+    cost = deal["cost"]
 
-    wallet = _wallets.get(user_id)
-    if not wallet or wallet.balance < cost:
-        return {"error": "Insufficient balance"}
+    if wallet.balance < cost:
+        return {"error": f"Insufficient balance. Need {cost}, have {wallet.balance}"}
 
+    # Deduct from balance
     wallet.balance -= cost
-    wallet.total_spent += cost
+    wallet.updated_at = datetime.utcnow().isoformat()
 
-    transaction = Transaction(
-        id=str(uuid.uuid4()),
-        user_id=user_id,
-        amount=-cost,
-        type="spent",
-        reference=f"deal_{deal_key}",
-        timestamp=datetime.now().isoformat(),
-        description=f"Redeemed ${deal['discount']*quantity}% discount at {deal['name']}"
-    )
+    # Record transaction
+    transaction = {
+        "id": str(uuid.uuid4())[:8],
+        "type": "spend",
+        "amount": -cost,
+        "deal": deal_key,
+        "deal_name": deal["name"],
+        "timestamp": wallet.updated_at,
+        "balance_after": wallet.balance,
+    }
     wallet.transactions.append(transaction)
 
     return {
-        "wallet": wallet.to_dict(),
-        "transaction": transaction.__dict__,
-        "discount_percentage": deal["discount"],
-        "partner": deal["name"]
+        "status": "success",
+        "deal": deal,
+        "cost": cost,
+        "new_balance": wallet.balance,
+        "transaction": transaction,
     }
 
-def get_leaderboard(limit: int = 100) -> list:
-    """Leaderboard drives competition"""
-    sorted_wallets = sorted(
-        _wallets.values(),
-        key=lambda w: w.lifetime_earned,
-        reverse=True
-    )[:limit]
 
+def get_leaderboard(limit: int = 50) -> list[dict[str, Any]]:
+    """Get community sorting leaderboard."""
+    sorted_wallets = sorted(_wallets.values(), key=lambda w: w.balance, reverse=True)
     return [
         {
             "rank": i + 1,
             "user_id": w.user_id[:8] + "...",
-            "total_earned": w.lifetime_earned,
-            "current_balance": w.balance
+            "balance": w.balance,
+            "transactions": len(w.transactions),
         }
-        for i, w in enumerate(sorted_wallets)
+        for i, w in enumerate(sorted_wallets[:limit])
     ]
 
-def get_partner_deals() -> Dict[str, Any]:
-    """Public deals catalog - marketing value"""
-    partners = []
-    for k, v in PARTNER_DEALS.items():
-        # Calculate sample savings for $100 purchase
-        sample_savings = round(100 * v["discount"] / 100, 2)
-        partners.append({
-            "id": k,
-            "name": v["name"],
-            "discount": v["discount"],
-            "currency": v["currency"],
-            "benefit": f"Save ${sample_savings:.2f} on $100 purchase"
-        })
 
-    return {
-        "partners": partners,
-        "total_partners": len(PARTNER_DEALS),
-        "average_savings": "16% per transaction"
-    }
+def get_partner_deals() -> dict[str, Any]:
+    """Get available partner discount deals."""
+    return PARTNER_DEALS

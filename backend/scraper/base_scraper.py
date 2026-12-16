@@ -1,9 +1,11 @@
 """Base class for municipal rules scrapers"""
+
 import abc
+from datetime import datetime
+from typing import Any
+
 import requests
 from bs4 import BeautifulSoup
-from typing import Dict, Any, Optional
-from datetime import datetime
 
 
 class BaseScraper(abc.ABC):
@@ -12,22 +14,21 @@ class BaseScraper(abc.ABC):
     def __init__(self, city_name: str, base_url: str):
         self.city_name = city_name
         self.base_url = base_url
-        self.rules_cache: Optional[Dict[str, Any]] = None
-        self.last_scraped: Optional[datetime] = None
+        self.rules_cache: dict[str, Any] | None = None
+        self.last_scraped: datetime | None = None
         self.ttl = 86400  # 24 hours cache TTL
 
     @abc.abstractmethod
-    def extract_rules(self, soup: BeautifulSoup) -> Dict[str, Any]:
+    def extract_rules(self, soup: BeautifulSoup) -> dict[str, Any]:
         """Extract rules from parsed HTML. Must be implemented by subclasses."""
-        pass
 
-    def scrape(self) -> Dict[str, Any]:
+    def scrape(self) -> dict[str, Any]:
         """Execute the full scrape cycle: fetch, parse, extract, normalize."""
         try:
             response = requests.get(
                 self.base_url,
                 timeout=30,
-                headers={"User-Agent": "SortSage/1.0 (educational hackathon project)"}
+                headers={"User-Agent": "SortSage/1.0 (educational hackathon project)"},
             )
             response.raise_for_status()
 
@@ -52,7 +53,7 @@ class BaseScraper(abc.ABC):
         age = (datetime.utcnow() - self.last_scraped).total_seconds()
         return age < self.ttl
 
-    def get_cached_rules(self) -> Optional[Dict[str, Any]]:
+    def get_cached_rules(self) -> dict[str, Any] | None:
         """Return cached rules if valid, None otherwise."""
         if self.is_cache_valid():
             return self.rules_cache
@@ -63,7 +64,7 @@ class RulesNormalizer:
     """Standardizes municipal rule formats across different cities."""
 
     @staticmethod
-    def normalize_plastics(rules: Dict[str, Any], city: str) -> Dict[str, bool]:
+    def normalize_plastics(rules: dict[str, Any], city: str) -> dict[str, bool]:
         """Normalize plastic acceptance rules to {code: accepted} format.
 
         Args:
@@ -83,13 +84,18 @@ class RulesNormalizer:
                 elif isinstance(accepted_val, (int, float)):
                     accepted[code] = bool(accepted_val)
                 elif isinstance(accepted_val, str):
-                    accepted[code] = accepted_val.lower() in ["true", "1", "yes", "accepted"]
+                    accepted[code] = accepted_val.lower() in [
+                        "true",
+                        "1",
+                        "yes",
+                        "accepted",
+                    ]
                 else:
                     accepted[code] = False  # Default to not accepted
         return accepted
 
     @staticmethod
-    def normalize_metals(rules: Dict[str, Any], city: str) -> Dict[str, bool]:
+    def normalize_metals(rules: dict[str, Any], city: str) -> dict[str, bool]:
         """Normalize metal acceptance rules to {metal_type: accepted} format."""
         accepted = {}
         metal_rules = rules.get("metals", {})
@@ -105,12 +111,12 @@ class RulesNormalizer:
         return accepted
 
     @staticmethod
-    def normalize_organics(rules: Dict[str, Any], city: str) -> Dict[str, Any]:
+    def normalize_organics(rules: dict[str, Any], city: str) -> dict[str, Any]:
         """Normalize organic waste rules to standardized format."""
         organics = {
             "accepted": False,
             "compost_bins": False,
-            "methane_potential": "N/A"
+            "methane_potential": "N/A",
         }
 
         org_rules = rules.get("organics", {})
@@ -124,7 +130,7 @@ class RulesNormalizer:
             if isinstance(methane, str):
                 organics["methane_potential"] = methane
             elif isinstance(methane, (int, float)):
-                organics["methane_potential"] = f"medium" if methane > 50 else "low"
+                organics["methane_potential"] = "medium" if methane > 50 else "low"
             else:
                 organics["methane_potential"] = "N/A"
 
@@ -135,14 +141,14 @@ class RulesNormalizer:
 SCRAPER_CONFIGS = {
     "san_francisco": {
         "url": "https://www.sfrecycling.org/rules",
-        "name": "San Francisco Recycling Rules"
+        "name": "San Francisco Recycling Rules",
     },
     "new_york": {
         "url": "https://www.nyc.gov/site/dsny/recycling/what-can-i-recycle.page",
-        "name": "New York City Recycling Rules"
+        "name": "New York City Recycling Rules",
     },
     "seattle": {
         "url": "https://www.seattle.gov/utilities/recycling composting/what-can-i-recycle",
-        "name": "Seattle Recycling Rules"
-    }
+        "name": "Seattle Recycling Rules",
+    },
 }

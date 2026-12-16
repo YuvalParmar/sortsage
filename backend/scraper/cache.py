@@ -1,7 +1,7 @@
 """Cache for scraper results with TTL support."""
+
 import time
-from typing import Dict, Any, Optional, Callable
-from datetime import datetime, timedelta
+from typing import Any
 
 
 class ScraperCache:
@@ -9,11 +9,11 @@ class ScraperCache:
 
     def __init__(self, default_ttl: int = 86400):
         """Initialize cache with default TTL in seconds (default: 24 hours)."""
-        self._cache: Dict[str, Dict[str, Any]] = {}
-        self._timestamps: Dict[str, float] = {}
+        self._cache: dict[str, dict[str, Any]] = {}
+        self._timestamps: dict[str, float] = {}
         self.default_ttl = default_ttl
 
-    def get(self, key: str) -> Optional[Dict[str, Any]]:
+    def get(self, key: str) -> dict[str, Any] | None:
         """Get cached value if not expired.
 
         Args:
@@ -36,7 +36,7 @@ class ScraperCache:
 
         return self._cache[key]
 
-    def set(self, key: str, value: Dict[str, Any], ttl: Optional[int] = None) -> None:
+    def set(self, key: str, value: dict[str, Any], ttl: int | None = None) -> None:
         """Set cached value with TTL.
 
         Args:
@@ -60,7 +60,7 @@ class ScraperCache:
         self._cache.clear()
         self._timestamps.clear()
 
-    def get_age(self, key: str) -> Optional[float]:
+    def get_age(self, key: str) -> float | None:
         """Get age of cached value in seconds.
 
         Args:
@@ -77,12 +77,13 @@ class ScraperCache:
 # Global instance for the package
 _default_cache = ScraperCache()
 
+
 def get_cache() -> ScraperCache:
     """Get the global cache instance."""
     return _default_cache
 
 
-def cache_result(key: str, ttl: Optional[int] = None):
+def cache_result(key: str, ttl: int | None = None):
     """Decorator to cache scraper function results.
 
     Args:
@@ -92,6 +93,7 @@ def cache_result(key: str, ttl: Optional[int] = None):
     Returns:
         Decorated function
     """
+
     def decorator(func):
         def wrapper(*args, **kwargs):
             # Build cache key from function name and args
@@ -113,5 +115,7 @@ def cache_result(key: str, ttl: Optional[int] = None):
             _default_cache.set(cache_key, result, ttl)
 
             return result
+
         return wrapper
+
     return decorator

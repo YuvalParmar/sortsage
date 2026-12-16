@@ -1,5 +1,10 @@
 """Seattle municipal rules scraper"""
-from .base_scraper import BaseScraper, RulesNormalizer
+
+from typing import Any
+
+from bs4 import BeautifulSoup
+
+from .base_scraper import BaseScraper
 
 
 class SeattleScraper(BaseScraper):
@@ -8,19 +13,22 @@ class SeattleScraper(BaseScraper):
     def __init__(self):
         super().__init__(
             city_name="seattle",
-            base_url="https://www.seattle.gov/utilities/recycling%20composting/what-can-i-recycle"
+            base_url="https://www.seattle.gov/utilities/recycling%20composting/what-can-i-recycle",
         )
 
-    def extract_rules(self, soup: BeautifulSoup) -> Dict[str, Any]:
+    def extract_rules(self, soup: BeautifulSoup) -> dict[str, Any]:
         """Extract recycling rules from Seattle website."""
         rules = {"plastics": {}, "metals": {}, "organics": {}}
 
         # Seattle Public Utilities has clear categorization
-        sections = soup.find_all(["div", "section"],
-                                  class_=lambda c: c and any(
-                                      kw in c.lower() for kw in
-                                      ["plastic", "metal", "organics", "recycl", "compost"]
-                                  ))
+        sections = soup.find_all(
+            ["div", "section"],
+            class_=lambda c: c
+            and any(
+                kw in c.lower()
+                for kw in ["plastic", "metal", "organics", "recycl", "compost"]
+            ),
+        )
 
         for section in sections:
             heading = section.find(["h2", "h3", "h4", "p"])
@@ -32,9 +40,14 @@ class SeattleScraper(BaseScraper):
                     item_text = item.get_text().lower()
 
                     # Plastic rules
-                    if any(code in item_text for code in ["#1", "#2", "#5", "#7", "pet", "hdpe", "pp"]):
+                    if any(
+                        code in item_text
+                        for code in ["#1", "#2", "#5", "#7", "pet", "hdpe", "pp"]
+                    ):
                         for code in ["1", "2", "5", "7"]:
-                            if f"#{code}" in item_text or (code in item_text and "plastic" in item_text):
+                            if f"#{code}" in item_text or (
+                                code in item_text and "plastic" in item_text
+                            ):
                                 rules["plastics"][code] = True
 
                     # Metal rules
@@ -44,7 +57,11 @@ class SeattleScraper(BaseScraper):
                         rules["metals"]["steel"] = True
 
                     # Organic rules
-                    if "food" in item_text or "compost" in item_text or "organics" in item_text:
+                    if (
+                        "food" in item_text
+                        or "compost" in item_text
+                        or "organics" in item_text
+                    ):
                         rules["organics"]["accepted"] = True
                         rules["organics"]["compost_bins"] = True
 
@@ -54,12 +71,16 @@ class SeattleScraper(BaseScraper):
         if not rules["metals"]:
             rules["metals"] = {"aluminum": True, "steel": True}
         if not rules["organics"].get("accepted"):
-            rules["organics"] = {"accepted": True, "compost_bins": True, "methane_potential": "high"}
+            rules["organics"] = {
+                "accepted": True,
+                "compost_bins": True,
+                "methane_potential": "high",
+            }
 
         return rules
 
 
-def scrape_seattle_rules() -> Dict[str, Any]:
+def scrape_seattle_rules() -> dict[str, Any]:
     """Convenience function to scrape Seattle rules instantly."""
     scraper = SeattleScraper()
     return scraper.scrape()

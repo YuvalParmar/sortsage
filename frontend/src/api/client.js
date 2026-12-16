@@ -72,7 +72,7 @@ class ApiClient {
 
       // User-friendly error messages
       if (error instanceof TypeError && error.message.includes('fetch')) {
-        throw new Error('Cannot connect to server. Is the backend running?')
+        throw new Error('Cannot connect to server. Is the backend running?', { cause: error })
       }
       throw error
     }

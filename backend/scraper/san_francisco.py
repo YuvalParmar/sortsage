@@ -1,5 +1,10 @@
 """San Francisco municipal rules scraper"""
-from .base_scraper import BaseScraper, RulesNormalizer
+
+from typing import Any
+
+from bs4 import BeautifulSoup
+
+from .base_scraper import BaseScraper
 
 
 class SanFranciscoScraper(BaseScraper):
@@ -7,21 +12,23 @@ class SanFranciscoScraper(BaseScraper):
 
     def __init__(self):
         super().__init__(
-            city_name="san_francisco",
-            base_url="https://www.sfrecycling.org/rules"
+            city_name="san_francisco", base_url="https://www.sfrecycling.org/rules"
         )
 
-    def extract_rules(self, soup: BeautifulSoup) -> Dict[str, Any]:
+    def extract_rules(self, soup: BeautifulSoup) -> dict[str, Any]:
         """Extract recycling rules from San Francisco website."""
         rules = {"plastics": {}, "metals": {}, "organics": {}}
 
         # Try to find rule tables/sections on the page
         # SFRecycling.org typically has categorized sections
-        sections = soup.find_all(["section", "div", "dl"],
-                                  class_=lambda c: c and any(
-                                      kw in c.lower() for kw in
-                                      ["plastic", "metal", "organics", "compost", "recycl"]
-                                  ))
+        sections = soup.find_all(
+            ["section", "div", "dl"],
+            class_=lambda c: c
+            and any(
+                kw in c.lower()
+                for kw in ["plastic", "metal", "organics", "compost", "recycl"]
+            ),
+        )
 
         for section in sections:
             # Get the section heading
@@ -35,7 +42,10 @@ class SanFranciscoScraper(BaseScraper):
                     item_text = item.get_text().lower()
 
                     # Look for polymer codes or item descriptions
-                    if any(code in item_text for code in ["#1", "#2", "#4", "#5", "#7", "pet", "hdpe", "pp"]):
+                    if any(
+                        code in item_text
+                        for code in ["#1", "#2", "#4", "#5", "#7", "pet", "hdpe", "pp"]
+                    ):
                         # This is likely a plastic rule
                         for code in ["1", "2", "4", "5", "7"]:
                             if f"#{code}" in item_text or code in item_text:
@@ -46,7 +56,11 @@ class SanFranciscoScraper(BaseScraper):
                     if "steel" in item_text or "tin" in item_text:
                         rules["metals"]["steel"] = True
 
-                    if "compost" in item_text or "food" in item_text or "organics" in item_text:
+                    if (
+                        "compost" in item_text
+                        or "food" in item_text
+                        or "organics" in item_text
+                    ):
                         rules["organics"]["accepted"] = True
                         rules["organics"]["compost_bins"] = True
 
@@ -56,12 +70,16 @@ class SanFranciscoScraper(BaseScraper):
         if not rules["metals"]:
             rules["metals"] = {"aluminum": True, "steel": True}
         if not rules["organics"].get("accepted"):
-            rules["organics"] = {"accepted": True, "compost_bins": True, "methane_potential": "high"}
+            rules["organics"] = {
+                "accepted": True,
+                "compost_bins": True,
+                "methane_potential": "high",
+            }
 
         return rules
 
 
-def scrape_san_francisco_rules() -> Dict[str, Any]:
+def scrape_san_francisco_rules() -> dict[str, Any]:
     """Convenience function to scrape SF rules instantly."""
     scraper = SanFranciscoScraper()
     return scraper.scrape()

@@ -1,10 +1,11 @@
 """Supabase client for SortSage - replaces in-memory knowledge store"""
-import os
-import sys
+
 import logging
-from supabase import create_client, Client
-from typing import Dict, Any, List, Optional
+import os
 from datetime import datetime
+from typing import Any
+
+from supabase import Client, create_client
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -36,7 +37,7 @@ else:
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 
-async def get_municipal_rules(city: str, material_type: str) -> Optional[Dict[str, Any]]:
+async def get_municipal_rules(city: str, material_type: str) -> dict[str, Any] | None:
     """Fetch municipal rules for a specific city and material type from Supabase.
 
     Args:
@@ -47,12 +48,14 @@ async def get_municipal_rules(city: str, material_type: str) -> Optional[Dict[st
         Dict with rules or None if not found
     """
     try:
-        response = supabase.from_("municipal_rules") \
-            .select("*") \
-            .eq("city", city) \
-            .eq("material_type", material_type) \
-            .single() \
+        response = (
+            supabase.from_("municipal_rules")
+            .select("*")
+            .eq("city", city)
+            .eq("material_type", material_type)
+            .single()
             .execute()
+        )
 
         if response.data:
             return response.data
@@ -63,7 +66,9 @@ async def get_municipal_rules(city: str, material_type: str) -> Optional[Dict[st
         return None
 
 
-async def get_material_catalog(material_type: str, polymer_code: Optional[str] = None) -> List[Dict[str, Any]]:
+async def get_material_catalog(
+    material_type: str, polymer_code: str | None = None
+) -> list[dict[str, Any]]:
     """Fetch material catalog entries from Supabase.
 
     Args:
@@ -74,9 +79,11 @@ async def get_material_catalog(material_type: str, polymer_code: Optional[str] =
         List of material catalog entries
     """
     try:
-        query = supabase.from_("material_catalog") \
-            .select("*") \
+        query = (
+            supabase.from_("material_catalog")
+            .select("*")
             .eq("material_type", material_type)
+        )
 
         if polymer_code:
             query = query.eq("polymer_code", polymer_code)
@@ -91,7 +98,7 @@ async def get_material_catalog(material_type: str, polymer_code: Optional[str] =
         return []
 
 
-async def submit_feedback(feedback_data: Dict[str, Any]) -> bool:
+async def submit_feedback(feedback_data: dict[str, Any]) -> bool:
     """Submit user feedback to Supabase.
 
     Args:
@@ -106,9 +113,7 @@ async def submit_feedback(feedback_data: Dict[str, Any]) -> bool:
         if "created_at" not in feedback_data:
             feedback_data["created_at"] = datetime.utcnow().isoformat()
 
-        response = supabase.from_("user_feedback") \
-            .insert(feedback_data) \
-            .execute()
+        response = supabase.from_("user_feedback").insert(feedback_data).execute()
 
         if response.data:
             return True
@@ -118,8 +123,9 @@ async def submit_feedback(feedback_data: Dict[str, Any]) -> bool:
         return False
 
 
-async def search_municipal_rules_semantic(query: str, city: str,
-                                          material_type: str = None) -> List[Dict[str, Any]]:
+async def search_municipal_rules_semantic(
+    query: str, city: str, material_type: str = None
+) -> list[dict[str, Any]]:
     """Semantic search municipal rules using pgvector.
 
     Args:
@@ -148,17 +154,14 @@ async def search_municipal_rules_semantic(query: str, city: str,
         return []
 
 
-async def get_all_cities() -> List[str]:
+async def get_all_cities() -> list[str]:
     """Fetch all supported cities from Supabase.
 
     Returns:
         List of city names
     """
     try:
-        response = supabase.from_("municipal_rules") \
-            .select("city") \
-            .distinct() \
-            .execute()
+        response = supabase.from_("municipal_rules").select("city").distinct().execute()
 
         if response.data:
             return list(set([r["city"] for r in response.data]))
@@ -169,25 +172,25 @@ async def get_all_cities() -> List[str]:
         return ["san_francisco", "new_york", "seattle"]
 
 
-async def health_check() -> Dict[str, Any]:
+async def health_check() -> dict[str, Any]:
     """Check Supabase connection health.
 
     Returns:
         Dict with status and connection info
     """
     try:
-        response = supabase.from_("municipal_rules") \
-            .select("count", count="exact") \
-            .execute()
+        response = (
+            supabase.from_("municipal_rules").select("count", count="exact").execute()
+        )
 
         return {
             "status": "healthy",
             "total_rules": response.count or 0,
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": datetime.utcnow().isoformat(),
         }
     except Exception as e:
         return {
             "status": "unhealthy",
             "error": str(e),
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": datetime.utcnow().isoformat(),
         }

@@ -1,8 +1,10 @@
 """Scheduler for municipal rules scraper updates."""
+
 import asyncio
 import logging
-from typing import Dict, Any, List, Optional, Callable
-from datetime import datetime, timedelta
+from collections.abc import Callable
+from datetime import datetime
+from typing import Any
 
 
 class ScraperScheduler:
@@ -15,10 +17,10 @@ class ScraperScheduler:
             update_interval: Seconds between scheduled updates (default: 24h)
         """
         self.update_interval = update_interval
-        self._scrapers: Dict[str, Any] = {}
+        self._scrapers: dict[str, Any] = {}
         self._running = False
-        self._task: Optional[asyncio.Task] = None
-        self._callbacks: List[Callable] = []
+        self._task: asyncio.Task | None = None
+        self._callbacks: list[Callable] = []
         self.logger = logging.getLogger(__name__)
 
     def register_scraper(self, city: str, scraper_func: Callable) -> None:
@@ -39,7 +41,7 @@ class ScraperScheduler:
         """
         self._callbacks.append(callback)
 
-    async def scrape_and_update(self, city: str) -> Dict[str, Any]:
+    async def scrape_and_update(self, city: str) -> dict[str, Any]:
         """Scrape a single city and return the scraped data."""
         scraper_func = self._scrapers.get(city)
         if not scraper_func:
@@ -120,13 +122,15 @@ class ScraperScheduler:
                 pass
         self.logger.info("Scheduler stopped")
 
-    def get_status(self) -> Dict[str, Any]:
+    def get_status(self) -> dict[str, Any]:
         """Get scheduler status."""
         return {
             "running": self._running,
             "update_interval": self.update_interval,
             "registered_cities": list(self._scrapers.keys()),
-            "last_update": datetime.utcnow().isoformat() if hasattr(self, '_last_update') else None
+            "last_update": (
+                datetime.utcnow().isoformat() if hasattr(self, "_last_update") else None
+            ),
         }
 
 
@@ -139,6 +143,7 @@ async def run_immediate_scrape(scheduler: ScraperScheduler) -> None:
 if __name__ == "__main__":
     # Example usage
     import logging
+
     logging.basicConfig(level=logging.INFO)
 
     async def test_scrape():

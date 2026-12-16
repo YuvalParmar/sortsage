@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { apiClient } from './api/client'
 
 // Material icons as inline SVGs
