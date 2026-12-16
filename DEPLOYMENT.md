@@ -66,6 +66,7 @@ docker-compose up --build
    - `SUPABASE_KEY` = your Supabase anon/service key
    - `ONNX_MODEL_PATH` = `models/best.onnx`
    - `ALLOWED_ORIGINS` = your frontend URL (e.g., `https://your-frontend.onrender.com`)
+   - `ENVIRONMENT` = `production` (required for auth)
 
 **Frontend on Vercel:**
 1. Import project on Vercel
@@ -75,6 +76,12 @@ docker-compose up --build
 5. Environment Variables:
    - `VITE_API_URL` = your Render backend URL
 
+**Critical Note for Model on Render:**
+The `best.onnx` model (98.8 MB) is NOT committed to git (exceeds GitHub's 100 MB soft limit). Instead, the CI pipeline downloads `best.pt` from HuggingFace (`HrutikAdsare/waste-detection-yolov8`) and exports ONNX at build time. For Render:
+- The model will be downloaded and exported during the first build
+- Subsequent builds use cached model if requirements.txt unchanged
+- Or manually run `python backend/models/download_model.py` in Render shell after first deploy
+
 #### Option B: Fly.io
 
 ```bash
@@ -83,7 +90,7 @@ curl -L https://fly.io/install.sh | sh
 
 # Login and launch
 fly auth login
-fly launch --name sortsage-backend --region ord --dockerfile backend/Dockerfly
+fly launch --name sortsage-backend --region ord --dockerfile backend/Dockerfile
 # Deploy
 fly deploy
 
@@ -116,6 +123,7 @@ SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_KEY=your-anon-key
 ONNX_MODEL_PATH=models/best.onnx
 ALLOWED_ORIGINS=https://your-frontend-domain.com,http://localhost:5173
+ENVIRONMENT=production
 
 # Frontend
 VITE_API_URL=https://your-backend-domain.com
@@ -161,6 +169,7 @@ curl https://your-backend.com/health
 **Model not loading:**
 - Check `models/best.onnx` exists (98.8 MB)
 - Verify ONNX Runtime installed: `pip list | grep onnx`
+- Run `python backend/models/download_model.py` to re-download/export
 
 **Supabase connection failed:**
 - Verify SUPABASE_URL and SUPABASE_KEY
@@ -175,3 +184,8 @@ curl https://your-backend.com/health
 - Run `npm ci` and `npm run build` locally first
 - Check Node.js version (20+)
 - Verify Vite config output directory is `dist`
+
+**Auth not working in production:**
+- Ensure `ENVIRONMENT=production` is set in backend env
+- Verify Supabase Auth is enabled in project settings
+- Check JWT secret is set: `SUPABASE_JWT_SECRET` (optional, for HS256 verification)

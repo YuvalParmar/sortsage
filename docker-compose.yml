@@ -13,9 +13,7 @@ services:
       - SUPABASE_KEY=${SUPABASE_KEY}
       - ALLOWED_ORIGINS=http://localhost:5173,http://localhost:3000
       - PYTHONPATH=/app
-    volumes:
-      - ./backend:/app
-      - ./backend/models:/app/models:ro
+      - ENVIRONMENT=development
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
@@ -32,9 +30,6 @@ services:
       - "5173:5173"
     environment:
       - VITE_API_URL=http://localhost:8000
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
     depends_on:
       - backend
     restart: unless-stopped
