@@ -1,75 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { apiClient } from './api/client'
-
-// Material icons as inline SVGs
-const Icons = {
-  upload: (
-    <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.68-8V10a6 6 0 0112 0v.28a4 4 0 11-8 0V12a2 2 0 00-2 2v4a2 2 0 004 0V16z" />
-    </svg>
-  ),
-  leaf: (
-    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-    </svg>
-  ),
-  factory: (
-    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H6m3-10v18a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v2m-2 6h-4m4 0l-2-2m2 2l2-2" />
-    </svg>
-  ),
-  bottle: (
-    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-    </svg>
-  ),
-  paper: (
-    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-    </svg>
-  ),
-  check: (
-    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-    </svg>
-  ),
-  x: (
-    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12" />
-    </svg>
-  ),
-  sparkles: (
-    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M5 21v-4M3 19h4M21 3v4M19 5h4M21 21v-4M19 19h4" />
-    </svg>
-  ),
-  location: (
-    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-    </svg>
-  ),
-  search: (
-    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-    </svg>
-  ),
-  sources: (
-    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-    </svg>
-  ),
-  chevronDown: (
-    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-    </svg>
-  ),
-  externalLink: (
-    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-    </svg>
-  ),
-}
+import { LoadingSpinner, InlineLoadingSpinner, ResultSkeleton } from './LoadingSpinner'
+import { Icons } from './Icons'
+import { useToast } from './ToastProvider'
 
 // Material category configuration
 const MATERIAL_CONFIG = {
@@ -130,7 +63,9 @@ const CITIES = [
 ]
 
 function App() {
+  const { toast } = useToast()
   const [uploading, setUploading] = useState(false)
+  const [stillWorking, setStillWorking] = useState(false)
   const [dragActive, setDragActive] = useState(false)
   const [result, setResult] = useState(null)
   const [city, setCity] = useState('san_francisco')
@@ -141,10 +76,29 @@ function App() {
   const [useRAG, setUseRAG] = useState(false)
   const [ragHealth, setRagHealth] = useState(null)
   const [previewUrl, setPreviewUrl] = useState(null)
+  const [isOnline, setIsOnline] = useState(navigator.onLine)
 
-  // Handle geolocation for city detection
+  // Geolocation
   const [hasGeolocation, setHasGeolocation] = useState(false)
   const [detectedCity, setDetectedCity] = useState('')
+
+  // Online/offline detection
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true)
+      toast({ type: 'success', title: 'Back online', description: 'Your connection has been restored.' })
+    }
+    const handleOffline = () => {
+      setIsOnline(false)
+      toast({ type: 'warning', title: 'Offline', description: 'Check your connection. Actions will retry when you are back online.' })
+    }
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+    }
+  }, [toast])
 
   useEffect(() => {
     if ('geolocation' in navigator) {
@@ -161,20 +115,27 @@ function App() {
           }
           setHasGeolocation(true)
         },
-        (error) => {
-          console.log('Geolocation error:', error)
-          setHasGeolocation(true)
-        }
+        () => setHasGeolocation(true)
       )
     }
   }, [])
 
-  // Check RAG health on mount
   useEffect(() => {
     apiClient.ragHealth().then(setRagHealth).catch(() => setRagHealth({ status: 'unavailable' }))
   }, [])
 
-  const handleDrag = (e) => {
+  // Timer for "Still working"
+  useEffect(() => {
+    let timer
+    if (uploading || asking) {
+      timer = setTimeout(() => setStillWorking(true), 10000)
+    } else {
+      setStillWorking(false)
+    }
+    return () => clearTimeout(timer)
+  }, [uploading, asking])
+
+  const handleDrag = useCallback((e) => {
     e.preventDefault()
     e.stopPropagation()
     if (e.type === 'dragenter' || e.type === 'dragover') {
@@ -182,37 +143,34 @@ function App() {
     } else if (e.type === 'dragleave') {
       setDragActive(false)
     }
-  }
+  }, [])
 
-  const handleDrop = (e) => {
+  const handleDrop = useCallback((e) => {
     e.preventDefault()
     e.stopPropagation()
     setDragActive(false)
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       handleUpload({ target: { files: e.dataTransfer.files } })
     }
-  }
+  }, [])
 
   const handleUpload = async (e) => {
     const file = e.target.files?.[0] || e.dataTransfer?.files?.[0]
     if (!file) return
 
-    // Validate file
-    const maxSize = 10 * 1024 * 1024 // 10MB
+    const maxSize = 10 * 1024 * 1024
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
     if (file.size > maxSize) {
-      setResult({ error: 'File too large. Maximum 10MB.' })
+      toast({ type: 'error', title: 'File too large', description: 'Maximum size is 10MB.' })
       return
     }
     if (!allowedTypes.includes(file.type)) {
-      setResult({ error: 'Invalid file type. Use JPG, PNG, or WebP.' })
+      toast({ type: 'error', title: 'Invalid file type', description: 'Use JPG, PNG, or WebP.' })
       return
     }
 
-    // Create preview
     const url = URL.createObjectURL(file)
     setPreviewUrl(url)
-
     setUploading(true)
     setResult(null)
     setShowFeedback(false)
@@ -222,13 +180,12 @@ function App() {
       setResult(data)
       setShowFeedback(true)
     } catch (error) {
-      console.error('Error:', error)
+      toast({ type: 'error', title: 'Analysis failed', description: error.message || 'Please try again.' })
       setResult({ error: error.message || 'Failed to analyze image' })
     } finally {
       setUploading(false)
-      // Clean up preview after a delay
       setTimeout(() => {
-        if (previewUrl) URL.revokeObjectURL(previewUrl)
+        if (url) URL.revokeObjectURL(url)
         setPreviewUrl(null)
       }, 5000)
     }
@@ -246,31 +203,26 @@ function App() {
         ? await apiClient.ragAsk(question, city)
         : await apiClient.ask(question, city)
       setChatResult(data)
-    } catch (error) {
-      console.error('Error:', error)
-      setChatResult({ error: error.message || 'Failed to get answer' })
+    } catch {
+      toast({ type: 'error', title: 'Question failed', description: 'Please try again.' })
+      setChatResult({ error: 'Failed to get answer' })
+    } finally {
+      setAsking(false)
     }
-
-    setAsking(false)
   }
 
   const handleFeedbackSubmit = async (accepted) => {
     if (!result) return
-
     try {
-      const response = await apiClient.feedback({
-        city: city,
+      await apiClient.feedback({
+        city,
         material_type: result.responses[0]?.material?.toLowerCase() || 'unknown',
-        polymer_code: result.responses[0]?.polymer_code || null,
-        user_correction: accepted,
-        source_image: null,
-        question: 'Image analysis feedback'
+        user_correction: accepted
       })
-      console.log('Feedback submitted:', response)
-    } catch (error) {
-      console.error('Feedback submission error:', error)
+      toast({ type: 'success', title: 'Thank you!', description: 'Your feedback helps us improve.' })
+    } catch {
+      toast({ type: 'error', title: 'Feedback error', description: 'Could not send feedback.' })
     }
-
     setShowFeedback(false)
   }
 
@@ -286,8 +238,12 @@ function App() {
 
   return (
     <div className="min-h-screen bg-background font-body antialiased">
+      {!isOnline && (
+        <div className="bg-warning text-white p-2 text-center text-sm font-medium z-40">
+          You are offline. Reconnecting...
+        </div>
+      )}
       <main className="max-w-3xl mx-auto px-4 py-6 sm:py-8 md:py-10">
-        {/* Header */}
         <header className="mb-8 md:mb-10 animate-fade-in">
           <div className="flex items-center gap-3 mb-3">
             <Icons.sparkles className="text-forest" />
@@ -300,7 +256,6 @@ function App() {
           </p>
         </header>
 
-        {/* Geolocation banner */}
         {hasGeolocation && detectedCity && (
           <div
             className="mb-6 p-4 rounded-lg border border-forest/20 bg-forest-pale animate-slide-up"
@@ -319,7 +274,6 @@ function App() {
           </div>
         )}
 
-        {/* City Selector */}
         <section className="mb-6 animate-slide-up" aria-labelledby="city-heading">
           <div className="bg-surface rounded-lg border border-border p-4 md:p-5 shadow-sm">
             <h2 id="city-heading" className="font-display text-lg font-medium text-text-primary mb-3">
@@ -343,7 +297,6 @@ function App() {
           </div>
         </section>
 
-        {/* Main Content Grid */}
         <div className="grid gap-6 md:grid-cols-2 md:gap-8">
           {/* Upload Section */}
           <section className="animate-slide-up" aria-labelledby="upload-heading">
@@ -384,6 +337,12 @@ function App() {
 
                   {previewUrl ? (
                     <div className="relative w-full h-full max-w-xs mx-auto">
+                      {uploading && (
+                        <div className="absolute inset-0 bg-black/30 rounded-md flex items-center justify-center z-10" role="status" aria-live="polite">
+                          <LoadingSpinner size="lg" label="Analyzing image..." />
+                          {stillWorking && <p className="text-xs text-white mt-2">Still working...</p>}
+                        </div>
+                      )}
                       <img
                         src={previewUrl}
                         alt="Preview of uploaded waste item"
@@ -475,12 +434,15 @@ function App() {
                     className="flex-1 px-4 py-3 border border-border rounded-md bg-surface text-text-primary text-base placeholder-text-secondary focus:outline-none focus:ring-2 focus:ring-forest focus:border-transparent transition-colors disabled:opacity-50"
                     disabled={asking}
                     aria-describedby="question-hint"
+                    aria-busy={asking}
+                    maxLength={500}
                   />
                   <button
                     type="submit"
                     disabled={asking || !question.trim()}
-                    className="px-6 py-3 bg-forest text-white rounded-md text-base font-medium hover:bg-forest-light focus:outline-none focus:ring-2 focus:ring-forest focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors animate-scale-in"
+                    className="px-6 py-3 bg-forest text-white rounded-md text-base font-medium hover:bg-forest-light focus:outline-none focus:ring-2 focus:ring-forest focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors animate-scale-in flex items-center gap-2"
                   >
+                    {asking && <InlineLoadingSpinner />}
                     {asking ? 'Thinking...' : 'Ask'}
                   </button>
                 </form>
@@ -544,6 +506,10 @@ function App() {
                       </div>
                     )}
                   </div>
+                )}
+
+                {asking && !chatResult && stillWorking && (
+                  <p className="text-xs text-forest text-center animate-pulse">Still working...</p>
                 )}
               </div>
             </div>
@@ -664,7 +630,7 @@ function App() {
         )}
 
         {/* Empty State */}
-        {!result && !chatResult && !uploading && (
+        {!result && !chatResult && !uploading && !asking && (
           <section className="mt-10 animate-fade-in text-center">
             <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-forest-pale flex items-center justify-center">
               <Icons.sparkles className="w-10 h-10 text-forest" aria-hidden="true" />
@@ -673,6 +639,48 @@ function App() {
             <p className="text-text-secondary max-w-sm mx-auto">
               Upload a photo of your waste item or ask a question above to get started.
             </p>
+          </section>
+        )}
+
+        {/* Loading skeleton for results when uploading */}
+        {uploading && !result && (
+          <section className="mt-6 animate-slide-up" aria-labelledby="results-heading" aria-live="polite">
+            <div className="bg-surface rounded-lg border border-border shadow-sm overflow-hidden">
+              <div className="p-4 md:p-5 border-b border-border">
+                <h2 id="results-heading" className="font-display text-lg font-medium text-text-primary flex items-center gap-2">
+                  <Icons.sparkles className="text-forest" aria-hidden="true" />
+                  Analysis Results
+                </h2>
+              </div>
+              <div className="p-4 md:p-5">
+                <div className="space-y-4">
+                  <ResultSkeleton />
+                  <ResultSkeleton />
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Loading skeleton for chat when asking */}
+        {asking && !chatResult && (
+          <section className="mt-6 animate-slide-up" aria-labelledby="chat-result-heading" aria-live="polite">
+            <div className="bg-surface rounded-lg border border-border shadow-sm overflow-hidden">
+              <div className="p-4 md:p-5 border-b border-border">
+                <h2 id="chat-result-heading" className="font-display text-lg font-medium text-text-primary flex items-center gap-2">
+                  <Icons.search className="text-forest" aria-hidden="true" />
+                  Answer
+                </h2>
+              </div>
+              <div className="p-4 md:p-5">
+                <div className="animate-pulse space-y-4">
+                  <div className="h-4 w-1/4 bg-gray-200 rounded" />
+                  <div className="h-4 w-full bg-gray-200 rounded" />
+                  <div className="h-4 w-3/4 bg-gray-200 rounded" />
+                  <div className="h-4 w-1/2 bg-gray-200 rounded" />
+                </div>
+              </div>
+            </div>
           </section>
         )}
       </main>

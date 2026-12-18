@@ -45,7 +45,7 @@ class ApiClient {
 
     // Add timeout
     const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), 60000) // 60s
+    const timeoutId = setTimeout(() => controller.abort(), 30000) // 30s
     config.signal = controller.signal
 
     try {

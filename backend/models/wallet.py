@@ -1,13 +1,14 @@
 """Wallet and Recoins Economy for SortSage
 
-Simple in-memory wallet system for demo/hackathon purposes.
-Production should use persistent database storage.
+Persistent wallet system using Supabase database.
 """
 
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, Dict, List
+
+from supabase_client import supabase
 
 
 @dataclass
@@ -16,11 +17,11 @@ class Wallet:
 
     user_id: str
     balance: float = 0.0
-    transactions: list[dict[str, Any]] = field(default_factory=list)
+    transactions: List[Dict[str, Any]] = field(default_factory=list)
     created_at: str = field(default_factory=lambda: datetime.utcnow().isoformat())
     updated_at: str = field(default_factory=lambda: datetime.utcnow().isoformat())
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self) -> Dict[str, Any]:
         return {
             "user_id": self.user_id,
             "balance": self.balance,
@@ -30,8 +31,19 @@ class Wallet:
         }
 
 
-# In-memory storage (replace with database in production)
-_wallets: dict[str, Wallet] = {}
+# Supabase table schema for wallets
+WALLET_SCHEMA = {
+    "wallets": {
+        "columns": {
+            "id": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+            "user_id": "uuid NOT NULL UNIQUE",
+            "balance": "numeric(10,2) NOT NULL DEFAULT 0",
+            "created_at": "timestamptz NOT NULL DEFAULT now()",
+            "updated_at": "timestamptz NOT NULL DEFAULT now()",
+        },
+        "indexes": ["user_id"],
+    },
+}
 
 
 # Material earning rates (Recoins per item)
@@ -84,21 +96,50 @@ PARTNER_DEALS = {
 }
 
 
-def create_or_get_wallet(user_id: str) -> Wallet:
-    """Create or retrieve user wallet."""
-    if user_id not in _wallets:
-        _wallets[user_id] = Wallet(user_id=user_id)
-    return _wallets[user_id]
+async def create_or_get_wallet(user_id: str) -> Wallet:
+    """Create or retrieve user wallet from Supabase."""
+    try:
+        # Check if wallet exists
+        result = (
+            supabase.from_("wallets")
+            .select("*")
+            .eq("user_id", user_id)
+            .single()
+            .execute()
+        )
+        if result.data:
+            wallet_data = result.data
+            return Wallet(
+                user_id=user_id,
+                balance=float(wallet_data.get("balance", 0.0)),
+                transactions=wallet_data.get("transactions", []),
+                created_at=wallet_data.get("created_at"),
+                updated_at=wallet_data.get("updated_at"),
+            )
+
+        # Create new wallet
+        supabase.from_("wallets").insert(
+            {
+                "user_id": user_id,
+                "balance": 0.0,
+                "created_at": datetime.utcnow().isoformat(),
+                "updated_at": datetime.utcnow().isoformat(),
+            }
+        ).execute()
+        return Wallet(user_id=user_id)
+    except Exception as e:
+        print(f"Error fetching/creating wallet: {e}")
+        return Wallet(user_id=user_id)
 
 
-def earn_recoins(
+async def earn_recoins(
     user_id: str,
     amount: float = 10.0,
     material: str = "plastic_1",
     city: str = "san_francisco",
-) -> dict[str, Any]:
-    """Earn Recoins for verified sorting activity."""
-    wallet = create_or_get_wallet(user_id)
+) -> Dict[str, Any]:
+    """Earn Recoins for verified sorting activity via Supabase."""
+    wallet = await create_or_get_wallet(user_id)
 
     # Validate material
     if material not in MATERIAL_RATES:
@@ -112,9 +153,14 @@ def earn_recoins(
     # Cap at requested amount
     earnings = min(earnings, amount)
 
-    # Update wallet
-    wallet.balance += earnings
-    wallet.updated_at = datetime.utcnow().isoformat()
+    # Update wallet in Supabase
+    new_balance = wallet.balance + earnings
+    supabase.from_("wallets").update(
+        {
+            "balance": new_balance,
+            "updated_at": datetime.utcnow().isoformat(),
+        }
+    ).eq("user_id", user_id).execute()
 
     # Record transaction
     transaction = {
@@ -123,22 +169,24 @@ def earn_recoins(
         "amount": earnings,
         "material": material,
         "city": city,
-        "timestamp": wallet.updated_at,
-        "balance_after": wallet.balance,
+        "timestamp": datetime.utcnow().isoformat(),
+        "balance_after": new_balance,
     }
-    wallet.transactions.append(transaction)
+    supabase.from_("wallets").update(
+        {"transactions": transaction}
+    ).eq("user_id", user_id).execute()
 
     return {
         "status": "success",
         "earned": earnings,
-        "new_balance": wallet.balance,
+        "new_balance": new_balance,
         "transaction": transaction,
     }
 
 
-def spend_recoins(user_id: str, deal_key: str) -> dict[str, Any]:
-    """Spend Recoins on partner discounts."""
-    wallet = create_or_get_wallet(user_id)
+async def spend_recoins(user_id: str, deal_key: str) -> Dict[str, Any]:
+    """Spend Recoins on partner discounts via Supabase."""
+    wallet = await create_or_get_wallet(user_id)
 
     if deal_key not in PARTNER_DEALS:
         return {"error": f"Invalid deal: {deal_key}"}
@@ -150,44 +198,72 @@ def spend_recoins(user_id: str, deal_key: str) -> dict[str, Any]:
         return {"error": f"Insufficient balance. Need {cost}, have {wallet.balance}"}
 
     # Deduct from balance
-    wallet.balance -= cost
-    wallet.updated_at = datetime.utcnow().isoformat()
+    new_balance = wallet.balance - cost
+    supabase.from_("wallets").update(
+        {
+            "balance": new_balance,
+            "updated_at": datetime.utcnow().isoformat(),
+        }
+    ).eq("user_id", user_id).execute()
 
     # Record transaction
     transaction = {
-        "id": str(uuid.uuid4())[:8],
+        "id": str(uuid.uuid4())[:12],
         "type": "spend",
         "amount": -cost,
         "deal": deal_key,
         "deal_name": deal["name"],
-        "timestamp": wallet.updated_at,
-        "balance_after": wallet.balance,
+        "timestamp": datetime.utcnow().isoformat(),
+        "balance_after": new_balance,
     }
-    wallet.transactions.append(transaction)
+    supabase.from_("wallets").update(
+        {"transactions": transaction}
+    ).eq("user_id", user_id).execute()
 
     return {
         "status": "success",
         "deal": deal,
         "cost": cost,
-        "new_balance": wallet.balance,
+        "new_balance": new_balance,
         "transaction": transaction,
     }
 
 
-def get_leaderboard(limit: int = 50) -> list[dict[str, Any]]:
-    """Get community sorting leaderboard."""
-    sorted_wallets = sorted(_wallets.values(), key=lambda w: w.balance, reverse=True)
-    return [
-        {
-            "rank": i + 1,
-            "user_id": w.user_id[:8] + "...",
-            "balance": w.balance,
-            "transactions": len(w.transactions),
-        }
-        for i, w in enumerate(sorted_wallets[:limit])
-    ]
+async def get_wallet(user_id: str) -> Dict[str, Any]:
+    """Get wallet balance and transaction history from Supabase."""
+    wallet = await create_or_get_wallet(user_id)
+    return wallet.to_dict()
 
 
-def get_partner_deals() -> dict[str, Any]:
+async def get_leaderboard(limit: int = 50) -> List[Dict[str, Any]]:
+    """Get community sorting leaderboard from Supabase."""
+    try:
+        # Fetch wallets with balance ordered by balance desc
+        result = (
+            supabase.from_("wallets")
+            .select(
+                "user_id, balance, created_at, updated_at, transactions"
+            )
+            .order("balance", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        if result.data:
+            return [
+                {
+                    "rank": i + 1,
+                    "user_id": w["user_id"][:8] + "...",
+                    "balance": float(w["balance"]),
+                    "transactions": len(w.get("transactions", [])),
+                }
+                for i, w in enumerate(result.data)
+            ]
+        return []
+    except Exception as e:
+        print(f"Error fetching leaderboard: {e}")
+        return []
+
+
+def get_partner_deals() -> Dict[str, Any]:
     """Get available partner discount deals."""
     return PARTNER_DEALS
