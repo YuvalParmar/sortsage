@@ -60,3 +60,4 @@ video/**/*.bak
 # NOTE: test images (backend/tests/test_images/**/*.jpg) are INTENTIONALLY
 # tracked - the model accuracy gate in CI depends on them. Do not add
 # *.jpg/*.png ignore rules.
+.worktrees/
