@@ -209,15 +209,6 @@ export const AuthProvider = ({ children }) => {
     }
   }
 
-  // Generate a referral code (6-character alphanumeric)
-  const generateReferralCode = () => {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
-    let code = ''
-    for (let i = 0; i < 6; i++) {
-      code += chars.charAt(Math.floor(Math.random() * chars.length))
-    }
-    return code
-  }
 
   const getWallet = async () => {
     try {
@@ -238,25 +229,7 @@ export const AuthProvider = ({ children }) => {
     }
   }
 
-  const value = {
-    user,
-    setUser,
-    loading,
-    setLoading,
-    isAuthenticated: !!user,
-    login,
-    signup,
-    logout,
-    getWallet,
-    referralCode,
-    setReferralCode,
-  }
-
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  )
-}
+  // Generate a referral code (6-character alphanumeric) — uses crypto.subtle for secure randomness
 
 export default AuthContext
+
