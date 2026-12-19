@@ -265,6 +265,7 @@ def create_websocket_endpoint(manager: ConnectionManager):
             authenticated_user_id = _verify_supabase_jwt(token)
 
         # In production, token is mandatory and must match the path user_id
+        # In all environments, validate that the path user_id matches the authenticated user
         if environment == "production":
             if not authenticated_user_id:
                 await websocket.close(code=1008)  # Policy violation
@@ -275,6 +276,12 @@ def create_websocket_endpoint(manager: ConnectionManager):
         elif token and not authenticated_user_id:
             # Token provided but invalid
             await websocket.close(code=1008)
+            return
+
+        # Validate that user_id in URL matches the authenticated user from the JWT
+        # This prevents session fixation attacks where a user could connect as another user
+        if authenticated_user_id and authenticated_user_id != user_id:
+            await websocket.close(code=1008)  # Session fixation: user_id mismatch
             return
 
         # Accept and register connection

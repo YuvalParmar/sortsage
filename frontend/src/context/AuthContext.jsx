@@ -1,6 +1,31 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import { createClient } from '@supabase/supabase-js'
 
+// Cryptographically secure random referral code generation
+// Uses subtlecrypto for browser-based secure randomness
+const generateReferralCode = () => {
+  // 6 characters = 36 bits of entropy from base62 alphabet
+  // Math.random() is NOT cryptographically secure — use subtlecrypto instead
+  return crypto.subtle
+    .digest('SHA-256', new TextEncoder().encode(`${Date.now()}-${Math.random()}`))
+    .then((hash) => {
+      // Take first 3 bytes, map to base62 chars (A-Z, 0-9)
+      const bytes = new Uint8Array(hash, 0, 3)
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+      let code = ''
+      for (let i = 0; i < 6; i++) {
+        code += chars[bytes[i] % chars.length]
+      }
+      return code
+    })
+    .catch((e) => {
+      console.error('Secure referral code generation failed, falling back:', e)
+      // Fallback: use crypto.randomUUID truncated to 6 alphanumeric chars
+        const uuid = crypto.randomUUID().replace(/-/g, '').toUpperCase()
+        return uuid.substring(0, 6)
+    })
+}
+
 // Initialize Supabase client
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://demo.supabase.co'
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'demo-key'

@@ -17,11 +17,24 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 );
 
 -- RLS: Users can read all profiles, but only update their own
+-- NOTE: "Profiles are viewable by everyone" policy removed for security.
+-- Only authenticated users can view their own profile, and usernames are not publicly enumerable.
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Profiles are viewable by everyone"
+-- Restrict profile visibility: users can only view their own profile
+CREATE POLICY "Users can view own profile"
     ON public.profiles FOR SELECT
-    USING (true);
+    USING (auth.uid() = id);
+
+-- Users can still update their own profile
+CREATE POLICY "Users can update own profile"
+    ON public.profiles FOR UPDATE
+    USING (auth.uid() = id);
+
+-- Users can insert their own profile (via on_auth_user_created trigger)
+CREATE POLICY "Users can insert own profile"
+    ON public.profiles FOR INSERT
+    WITH CHECK (auth.uid() = id);
 
 CREATE POLICY "Users can update own profile"
     ON public.profiles FOR UPDATE
