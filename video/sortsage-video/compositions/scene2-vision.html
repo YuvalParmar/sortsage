@@ -1,0 +1,288 @@
+<template>
+  <div id="root" class="clip" data-composition-id="scene2" data-start="18" data-duration="12" data-track-index="0">
+    <div id="scene2-host">
+      <div id="scanlines"></div>
+
+      <h1 class="headline">Instantly knows what you're holding</h1>
+
+      <div class="device-frame">
+        <div class="lens"></div>
+        <div class="device-screen">
+          <div class="screen-content">
+            <div class="item-slot">
+              <div class="item-image" id="item-image">
+                <img src="assets/pizza-box.jpg" alt="Pizza Box" />
+              </div>
+              <div class="material-pill recyclable">
+                <span class="dot"></span>
+                <span>Cardboard</span>
+              </div>
+            </div>
+
+            <div class="confidence-bar">
+              <div class="confidence-fill" id="confidence-fill"></div>
+            </div>
+
+            <div class="status ready" id="status">Analyzing</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <style>
+      /* Scanlines effect */
+      #scanlines {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: repeating-linear-gradient(
+          0deg,
+          transparent,
+          transparent 1px,
+          rgba(16, 185, 129, 0.05) 1px,
+          rgba(16, 185, 129, 0.05) 2px
+        );
+        pointer-events: none;
+        transform: translateY(-100%);
+      }
+
+      #headline {
+        font-family: 'Inter', system-ui, sans-serif;
+        font-size: 48px;
+        font-weight: 800;
+        text-align: center;
+        letter-spacing: -0.015em;
+        line-height: 1;
+        margin-bottom: 60px;
+        background: linear-gradient(90deg, #FFFFFF 0%, #10B981 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        color: transparent;
+      }
+
+      .device-frame {
+        width: 440px;
+        height: 880px;
+        background: #000;
+        border-radius: 48px;
+        padding: 12px;
+        box-shadow:
+          0 48px 64px -16px rgba(0, 0, 0, 0.7),
+          inset 0 1px 0 rgba(255, 255, 255, 0.08),
+          0 0 0 1px rgba(255, 255, 255, 0.05),
+          0 0 48px rgba(16, 185, 129, 0.1);
+        position: relative;
+        transform-style: preserve-3d;
+      }
+      .device-frame::before {
+        content: '';
+        position: absolute;
+        top: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 140px;
+        height: 8px;
+        background: #1a1a1a;
+        border-radius: 4px;
+      }
+      .device_screen {
+        width: 100%;
+        height: 100%;
+        background: #0F172A;
+        border-radius: 40px;
+        overflow: hidden;
+        border: 1px solid rgba(30, 42, 58, 0.6);
+        position: relative;
+      }
+
+      .screen-content {
+        position: absolute;
+        inset: 0;
+        padding: 48px 40px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 32px;
+      }
+
+      .item-slot {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+      }
+
+      .item-image {
+        width: 180px;
+        height: 180px;
+        border-radius: 20px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        box-shadow:
+          0 8px 24px rgba(0, 0, 0, 0.4),
+          0 0 24px rgba(16, 185, 129, 0.1);
+      }
+      .item-image img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .material-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 16px;
+        background: rgba(14, 20, 31, 0.7);
+        border: 1px solid rgba(30, 42, 58, 0.6);
+        border-radius: 12px;
+        font-size: 14px;
+        font-weight: 500;
+        color: #F8FAFC;
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+      }
+      .material-pill .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        box-shadow: 0 0 8px currentColor;
+      }
+      .material-pill.recyclable .dot {
+        background: #10B981;
+        box-shadow: 0 0 12px #10B981;
+      }
+
+      .confidence-bar {
+        width: 200px;
+        height: 6px;
+        background: rgba(14, 20, 31, 0.7);
+        border-radius: 3px;
+        overflow: hidden;
+      }
+      .confidence-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #10B981, #06B6D4);
+        width: 0%;
+        border-radius: 3px;
+        box-shadow: 0 0 12px rgba(16, 185, 129, 0.5);
+      }
+
+      .status {
+        font-size: 12px;
+        color: #94A3B8;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        font-family: 'JetBrains Mono', monospace;
+      }
+      .status.ready::after { content: ' ✓'; }
+
+      .lens {
+        position: absolute;
+        top: 40px;
+        right: 40px;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 30% 30%, rgba(16, 185, 129, 0.4), transparent 70%);
+        box-shadow: 0 0 24px rgba(16, 185, 129, 0.5);
+      }
+    </style>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // Scan line sweep using position
+      const scanLine = document.createElement('div');
+      scanLine.className = 'scan-line';
+      scanLine.style.cssText = `
+        position: absolute;
+        top: 0;
+        left: -110%;
+        width: 110%;
+        height: 4px;
+        background: linear-gradient(90deg, transparent, rgba(16,185,129,0.6), transparent);
+        transform: rotateX(45deg);
+        filter: blur(1px);
+      `;
+      document.getElementById('scene2-host').appendChild(scanLine);
+
+      // Device entrance with subtle 3D flip
+      tl.from('.device-frame', {
+        rotationY: -45,
+        z: -200,
+        opacity: 0,
+        duration: 0.8,
+        ease: 'power2.out'
+      }, 0);
+
+      // Scan line sweep using x position
+      tl.to(scanLine, {
+        x: 1000,
+        duration: 0.6,
+        ease: 'power1.inOut'
+      }, 0.2);
+
+      // Lens glow pulse - finite repeats
+      tl.to('.lens', {
+        scale: 1.3,
+        opacity: 0.7,
+        duration: 1.2,
+        ease: 'sine.inOut',
+        repeat: 2,
+        yoyo: true
+      }, 0.4);
+
+      // Item image reveal with 3D flip
+      const img = document.getElementById('item-image').querySelector('img');
+      gsap.set(img, { rotationY: -180, opacity: 0 });
+      tl.to(img, {
+        rotationY: 0,
+        opacity: 1,
+        duration: 0.6,
+        ease: 'power2.out'
+      }, 0.5);
+
+      // Material pill pop
+      const pill = document.querySelector('.material-pill');
+      gsap.set(pill, { scale: 0, opacity: 0 });
+      tl.to(pill, {
+        scale: 1,
+        opacity: 1,
+        duration: 0.4,
+        ease: 'back.out(1.7)'
+      }, 1.0);
+
+      // Dot glow pulse - finite repeats
+      const dot = document.querySelector('.material-pill .dot');
+      tl.to(dot, {
+        scale: 1.5,
+        opacity: 1,
+        duration: 0.8,
+        ease: 'sine.inOut',
+        repeat: 2,
+        yoyo: true,
+        repeatDelay: 0.3
+      }, 1.2);
+
+      // Confidence bar fill
+      const conf = document.getElementById('confidence-fill');
+      gsap.set(conf, { width: '0%' });
+      tl.to(conf, {
+        width: '100%',
+        duration: 0.8,
+        ease: 'power2.out'
+      }, 1.5);
+
+      window.__timelines["scene2"] = tl;
+    </script>
+  </template>
+</template>

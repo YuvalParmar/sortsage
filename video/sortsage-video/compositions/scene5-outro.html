@@ -1,0 +1,279 @@
+<template>
+  <div id="root" class="clip" data-composition-id="scene5" data-start="70" data-duration="50" data-track-index="0">
+    <div id="scene5-host">
+      <div id="gradient"></div>
+
+      <h1 class="headline">Built for everyone</h1>
+
+      <div class="impact-stat">
+        <div class="value" id="impact-value">100K+</div>
+        <div class="label">Accurate sorting decisions powered by AI</div>
+      </div>
+
+      <div class="phrases">
+        <div class="phrase" id="phrase1">Any bin.</div>
+        <div class="phrase" id="phrase2">Any postcode.</div>
+        <div class="phrase highlight" id="phrase3">Instant clarity.</div>
+      </div>
+
+      <div class="end-card">
+        <div class="logo">
+          <div class="logo-icon">S</div>
+          <h1 class="wordmark">SortSage</h1>
+        </div>
+        <p class="tagline">Turning everyday cameras into smarter cities</p>
+        <p class="attribution">Ask anything about recycling. Get expert answers.</p>
+      </div>
+    </div>
+
+    <style>
+      #gradient {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at 30% 30%, rgba(16, 185, 129, 0.05) 0%, transparent 40%),
+                    radial-gradient(circle at 70% 70%, rgba(6, 182, 212, 0.05) 0%, transparent 40%);
+        pointer-events: none;
+      }
+
+      #headline {
+        font-family: 'Inter', system-ui, sans-serif;
+        font-size: 44px;
+        font-weight: 800;
+        text-align: center;
+        letter-spacing: -0.015em;
+        line-height: 1;
+        margin-bottom: 50px;
+        background: linear-gradient(90deg, #FFFFFF 0%, #10B981 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        color: transparent;
+      }
+
+      .impact-stat {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 24px;
+        padding: 48px 64px;
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(6, 182, 212, 0.1));
+        border: 1px solid rgba(16, 185, 129, 0.4);
+        border-radius: 28px;
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+      }
+      .impact-stat .value {
+        font-size: 96px;
+        font-weight: 900;
+        line-height: 1;
+        letter-spacing: -0.06em;
+        background: linear-gradient(135deg, #F8FAFC, #10B981);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+      .impact-stat .label {
+        font-size: 24px;
+        color: #94A3B8;
+        text-align: center;
+        font-weight: 400;
+        line-height: 1.4;
+        letter-spacing: -0.01em;
+      }
+
+      .phrases {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 32px;
+      }
+      .phrase {
+        font-size: 72px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        line-height: 1;
+        opacity: 0;
+        transform: translateY(30px);
+        background: linear-gradient(135deg, #F8FAFC, #10B981);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        color: transparent;
+      }
+      .phrase.highlight {
+        background: linear-gradient(135deg, #F8FAFC, #10B981);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        color: transparent;
+      }
+
+      .end-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 28px;
+        padding: 56px 72px;
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(6, 182, 212, 0.1));
+        border: 1px solid rgba(16, 185, 129, 0.4);
+        border-radius: 32px;
+        backdrop-filter: blur(24px);
+        -webkit-backdrop-filter: blur(24px);
+      }
+      .end-card .logo {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+      }
+      .end-card .logo-icon {
+        width: 80px;
+        height: 80px;
+        background: linear-gradient(135deg, #10B981, #06B6D4);
+        border-radius: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 36px;
+        font-weight: 800;
+        color: #FFFFFF;
+        box-shadow:
+          0 12px 32px rgba(16, 185, 129, 0.4),
+          0 0 48px rgba(6, 182, 212, 0.2);
+        filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.3));
+      }
+      .end-card .wordmark {
+        font-size: 64px;
+        font-weight: 900;
+        letter-spacing: -0.04em;
+        line-height: 1;
+        background: linear-gradient(135deg, #F8FAFC, #10B981);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+      .end-card .tagline {
+        font-size: 24px;
+        color: #94A3B8;
+        text-align: center;
+        font-weight: 400;
+        line-height: 1.4;
+        letter-spacing: -0.01em;
+        margin-top: 8px;
+      }
+      .end-card .attribution {
+        font-size: 14px;
+        color: #94A3B8;
+        opacity: 0.7;
+        text-align: center;
+      }
+    </style>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // Impact stat entrance
+      gsap.set('.impact-stat', { scale: 0, opacity: 0, y: 40 });
+      tl.to('.impact-stat', {
+        scale: 1,
+        opacity: 1,
+        y: 0,
+        duration: 0.8,
+        ease: 'back.out(1.7)'
+      }, 0);
+
+      // Impact value counter using GSAP onUpdate
+      const impactValue = document.getElementById('impact-value');
+      gsap.to(impactValue, {
+        text: '100K+',
+        duration: 1.5,
+        ease: 'power2.out',
+        onUpdate: function() {
+          const progress = this.progress();
+          const val = Math.floor(progress * 100);
+          impactValue.textContent = (val + 'K+').replace('0K+', 'K+').replace('100K+', '100K+');
+        }
+      }, 0.5);
+
+      // Phrase 1
+      gsap.set('#phrase1', { y: 30, opacity: 0, scale: 0.9 });
+      tl.to('#phrase1', {
+        y: 0,
+        opacity: 1,
+        scale: 1,
+        duration: 0.6,
+        ease: 'power2.out'
+      }, 3);
+
+      // Phrase 1 exit
+      gsap.set('#phrase1', { y: -40, opacity: 0 });
+      tl.to('#phrase1', {
+        y: -40,
+        opacity: 0,
+        duration: 0.4,
+        ease: 'power2.in'
+      }, 4.5);
+
+      // Phrase 2
+      gsap.set('#phrase2', { y: 30, opacity: 0, scale: 0.9 });
+      tl.to('#phrase2', {
+        y: 0,
+        opacity: 1,
+        scale: 1,
+        duration: 0.6,
+        ease: 'power2.out'
+      }, 5);
+
+      // Phrase 2 exit
+      gsap.set('#phrase2', { y: -40, opacity: 0 });
+      tl.to('#phrase2', {
+        y: -40,
+        opacity: 0,
+        duration: 0.4,
+        ease: 'power2.in'
+      }, 6.5);
+
+      // Phrase 3
+      gsap.set('#phrase3', { y: 30, opacity: 0, scale: 0.9 });
+      tl.to('#phrase3', {
+        y: 0,
+        opacity: 1,
+        scale: 1,
+        duration: 0.6,
+        ease: 'power2.out'
+      }, 7);
+
+      // Phrase 3 exit
+      gsap.set('#phrase3', { y: -40, opacity: 0 });
+      tl.to('#phrase3', {
+        y: -40,
+        opacity: 0,
+        duration: 0.4,
+        ease: 'power2.in'
+      }, 8.5);
+
+      // End card entrance
+      gsap.set('.end-card', { y: 50, opacity: 0, scale: 0.9 });
+      tl.to('.end-card', {
+        y: 0,
+        opacity: 1,
+        scale: 1,
+        duration: 0.8,
+        ease: 'back.out(1.7)'
+      }, 9);
+
+      // Logo glow pulse - finite repeats
+      tl.to('.logo', {
+        scale: 1.05,
+        duration: 1.5,
+        ease: 'sine.inOut',
+        repeat: 2,
+        yoyo: true
+      }, 9.3);
+
+      // Final hold adjusted to fit in 50s duration
+      tl.to({}, { duration: 39.2 }, 10.8);
+
+      window.__timelines["scene5"] = tl;
+    </script>
+  </template>
+</template>

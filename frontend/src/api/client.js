@@ -4,8 +4,9 @@
  * Uses same-origin relative paths in production (served by backend)
  */
 
+/* global URLSearchParams */
 const isDevelopment = import.meta.env.DEV
-const API_BASE = import.meta.env.VITE_API_BASE_URL || (isDevelopment ? '/api' : '/api')
+const API_BASE = import.meta.env.VITE_API_URL || (isDevelopment ? '/api' : '/api')
 
 class ApiClient {
   constructor() {
@@ -152,6 +153,123 @@ class ApiClient {
 
   async getPartners() {
     return this.request('/partners')
+  }
+
+  // Referral endpoints
+  async generateReferralCode() {
+    return this.request('/referral/generate', {
+      method: 'POST'
+    })
+  }
+
+  async claimReferral(code) {
+    return this.request(`/referral/claim?code=${encodeURIComponent(code)}`, {
+      method: 'POST'
+    })
+  }
+
+  async getReferralStats() {
+    return this.request('/referral/stats')
+  }
+
+  // ============ Marketplace Endpoints ============
+
+  // Get marketplace listings with optional filters
+  async marketplaceListings(filters = {}) {
+    const params = new URLSearchParams()
+    if (filters.material_type) params.append('material_type', filters.material_type)
+    if (filters.city) params.append('city', filters.city)
+    if (filters.min_price !== undefined) params.append('min_price', filters.min_price)
+    if (filters.max_price !== undefined) params.append('max_price', filters.max_price)
+    if (filters.limit) params.append('limit', filters.limit)
+    if (filters.offset) params.append('offset', filters.offset)
+
+    return this.request(`/marketplace/listings?${params.toString()}`)
+  }
+
+  // Get a single listing by ID
+  async marketplaceGetListing(listingId) {
+    return this.request(`/marketplace/listings/${listingId}`)
+  }
+
+  // Create a new marketplace listing
+  async marketplaceCreateListing(data) {
+    return this.request('/marketplace/listings', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    })
+  }
+
+  // Create a new order
+  async marketplaceCreateOrder(orderData) {
+    return this.request('/marketplace/orders', {
+      method: 'POST',
+      body: JSON.stringify(orderData)
+    })
+  }
+
+  // Get user's orders
+  async marketplaceGetOrders() {
+    return this.request('/marketplace/orders')
+  }
+
+  // ============ Enterprise Dashboard Endpoints ============
+
+  // Get organizations (list)
+  async enterpriseGetOrgs() {
+    return this.request('/enterprise/orgs')
+  }
+
+  // Get single organization
+  async enterpriseGetOrg(orgId) {
+    return this.request(`/enterprise/orgs/${orgId}`)
+  }
+
+  // Create organization
+  async enterpriseCreateOrg(data) {
+    return this.request('/enterprise/orgs', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    })
+  }
+
+  // Invite member to organization
+  async enterpriseInviteMember(orgId, data) {
+    return this.request(`/enterprise/orgs/${orgId}/members`, {
+      method: 'POST',
+      body: JSON.stringify(data)
+    })
+  }
+
+  // Get organization members
+  async enterpriseGetMembers(orgId) {
+    return this.request(`/enterprise/orgs/${orgId}/members`)
+  }
+
+  // Get ESG report
+  async enterpriseGetESG(orgId, startDate, endDate) {
+    const params = new URLSearchParams()
+    if (startDate) params.append('start_date', startDate)
+    if (endDate) params.append('end_date', endDate)
+    return this.request(`/enterprise/orgs/${orgId}/esg?${params.toString()}`)
+  }
+
+  // Get contamination analytics
+  async enterpriseGetContamination(orgId) {
+    return this.request(`/enterprise/orgs/${orgId}/contamination`)
+  }
+
+  // Generate API key
+  async enterpriseGenerateKey(orgId, data) {
+    return this.request(`/enterprise/orgs/${orgId}/api-keys`, {
+      method: 'POST',
+      body: JSON.stringify(data)
+    })
+  }
+
+  // Get API keys
+  async enterpriseGetApiKeys(orgId) {
+    return this.request(`/enterprise/orgs/${orgId}/api-keys`)
   }
 }
 

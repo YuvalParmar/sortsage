@@ -1,0 +1,267 @@
+<template>
+  <div id="root" class="clip" data-composition-id="scene3" data-start="30" data-duration="20" data-track-index="0">
+    <div id="scene3-host">
+      <h1 class="headline">Works anywhere – just 4 digits</h1>
+
+      <div class="postcode-section">
+        <div class="postcode-pill">
+          <span class="dot"></span>
+          <span>San Francisco, CA <span class="location">94102</span></span>
+          <span class="local-badge">✓ Local Rules</span>
+        </div>
+      </div>
+
+      <div class="comparison-section">
+        <div class="item-card" id="card1">
+          <div class="item-image">
+            <img src="assets/pizza-box.jpg" alt="Pizza Box" />
+          </div>
+          <div class="item-name">Pizza Box</div>
+          <div class="verdict-badge recyclable">RECYCLE</div>
+        </div>
+
+        <div class="divider">
+          <div class="divider-line"></div>
+        </div>
+
+        <div class="item-card" id="card2">
+          <div class="item-image">
+            <img src="assets/aluminum-can.jpg" alt="Aluminum Can" />
+          </div>
+          <div class="item-name">Aluminum Can</div>
+          <div class="verdict-badge recyclable">RECYCLE</div>
+        </div>
+      </div>
+    </div>
+
+    <style>
+      #headline {
+        font-family: 'Inter', system-ui, sans-serif;
+        font-size: 44px;
+        font-weight: 800;
+        text-align: center;
+        letter-spacing: -0.015em;
+        line-height: 1;
+        margin-bottom: 50px;
+        background: linear-gradient(90deg, #FFFFFF 0%, #10B981 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        color: transparent;
+      }
+
+      .postcode-section {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 36px;
+        margin-bottom: 60px;
+      }
+
+      .postcode-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 14px;
+        padding: 16px 30px;
+        background: rgba(14, 20, 31, 0.9);
+        border: 1px solid rgba(30, 42, 58, 0.6);
+        border-radius: 18px;
+        font-size: 18px;
+        font-weight: 600;
+        color: #F8FAFC;
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+      }
+      .postcode-pill:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      }
+      .postcode-pill .dot {
+        width: 10px;
+        height: 10px;
+        background: #10B981;
+        border-radius: 50%;
+        box-shadow: 0 0 12px #10B981;
+      }
+      .postcode-pill .location {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 14px;
+        color: #94A3B8;
+        background: rgba(16, 185, 129, 0.15);
+        padding: 8px 14px;
+        border-radius: 10px;
+        font-size: 13px;
+      }
+
+      .comparison-section {
+        display: flex;
+        gap: 48px;
+        align-items: flex-end;
+        justify-content: center;
+        padding: 48px 80px;
+      }
+
+      .item-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+        text-align: center;
+      }
+
+      .item-image {
+        width: 160px;
+        height: 160px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        box-shadow:
+          0 8px 24px rgba(0, 0, 0, 0.4),
+          0 0 24px rgba(16, 185, 129, 0.1);
+      }
+      .item-image img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .verdict-badge {
+        padding: 8px 20px;
+        border-radius: 20px;
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+      }
+      .verdict-badge.recyclable {
+        background: rgba(16, 185, 129, 0.15);
+        color: #10B981;
+        border: 1px solid rgba(16, 185, 129, 0.4);
+      }
+
+      .item-name {
+        font-size: 16px;
+        font-weight: 600;
+        color: #F8FAFC;
+      }
+
+      .divider {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin: 48px 0;
+      }
+      .divider-line {
+        flex: 1;
+        height: 1px;
+        background: linear-gradient(90deg, #10B981, #06B6D4);
+        opacity: 0;
+        transform-origin: left center;
+      }
+
+      .local-badge {
+        margin-top: -16px;
+        font-size: 12px;
+        color: #10B981;
+        font-family: 'JetBrains Mono', monospace;
+        opacity: 0;
+      }
+    </style>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // Postcode pill entrance
+      gsap.set('.postcode-pill', { scale: 0, opacity: 0, y: 30 });
+      tl.to('.postcode-pill', {
+        scale: 1,
+        opacity: 1,
+        y: 0,
+        duration: 0.6,
+        ease: 'back.out(1.7)'
+      }, 0);
+
+      // Local badge appear
+      gsap.set('.local-badge', { opacity: 0, y: 10 });
+      tl.to('.local-badge', {
+        opacity: 1,
+        y: 0,
+        duration: 0.3,
+        ease: 'power2.out'
+      }, 0.5);
+
+      // First item card
+      gsap.set('.item-card', { opacity: 0, y: 50 });
+      tl.to('.item-card', {
+        opacity: 1,
+        y: 0,
+        duration: 0.7,
+        ease: 'back.out(1.7)'
+      }, 0.8);
+
+      // First item image 3D flip
+      const img1 = document.getElementById('card1').querySelector('img');
+      gsap.set(img1, { rotationY: -180, opacity: 0 });
+      tl.to(img1, {
+        rotationY: 0,
+        opacity: 1,
+        duration: 0.6,
+        ease: 'power2.out'
+      }, 1.0);
+
+      // Verdict badge pop
+      const badge1 = document.getElementById('card1').querySelector('.verdict-badge');
+      gsap.set(badge1, { scale: 0, opacity: 0 });
+      tl.to(badge1, {
+        scale: 1,
+        opacity: 1,
+        duration: 0.4,
+        ease: 'back.out(1.7)'
+      }, 1.3);
+
+      // Divider animation
+      gsap.set('.divider-line', { scaleX: 0, opacity: 0 });
+      tl.to('.divider-line', {
+        scaleX: 1,
+        opacity: 1,
+        duration: 0.5,
+        ease: 'power2.out'
+      }, 1.5);
+
+      // Second item card
+      gsap.set('.item-card:nth-child(3)', { opacity: 0, y: 50, scale: 0.95 });
+      tl.to('.item-card:nth-child(3)', {
+        opacity: 1,
+        y: 0,
+        scale: 1,
+        duration: 0.7,
+        ease: 'back.out(1.7)'
+      }, 1.8);
+
+      // Second item image 3D flip
+      const img2 = document.getElementById('card2').querySelector('img');
+      gsap.set(img2, { rotationY: -180, opacity: 0 });
+      tl.to(img2, {
+        rotationY: 0,
+        opacity: 1,
+        duration: 0.6,
+        ease: 'power2.out'
+      }, 2.0);
+
+      // Second verdict badge pop
+      const badge2 = document.getElementById('card2').querySelector('.verdict-badge');
+      gsap.set(badge2, { scale: 0, opacity: 0 });
+      tl.to(badge2, {
+        scale: 1,
+        opacity: 1,
+        duration: 0.4,
+        ease: 'back.out(1.7)'
+      }, 2.3);
+
+      window.__timelines["scene3"] = tl;
+    </script>
+  </template>
+</template>

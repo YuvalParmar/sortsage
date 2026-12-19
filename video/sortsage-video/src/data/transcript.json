@@ -1,0 +1,128 @@
+{
+  "video": {
+    "id": "sortsage-demo-keynote",
+    "name": "SortSage Demo Video",
+    "duration": 120,
+    "language": "en",
+    "frameRate": 30,
+    "resolution": "1920x1080"
+  },
+  "segments": [
+    {
+      "id": 1,
+      "start": 0,
+      "end": 18,
+      "scene": "scene1-hook",
+      "label": "Hook & Brand Reveal",
+      "text": "One wrong item ruins an entire truckload of recycling... Meet SortSage.",
+      "words": [
+        {"word": "One", "start": 0.0, "end": 0.15},
+        {"word": "wrong", "start": 0.25, "end": 0.45},
+        {"word": "item", "start": 0.5, "end": 0.65},
+        {"word": "ruins", "start": 0.75, "end": 0.95},
+        {"word": "an", "start": 1.05, "end": 1.1},
+        {"word": "entire", "start": 1.2, "end": 1.4},
+        {"word": "truckload", "start": 1.5, "end": 1.75},
+        {"word": "of", "start": 1.85, "end": 1.95},
+        {"word": "recycling", "start": 2.05, "end": 2.3},
+        {"word": "Wish-cycling", "start": 3.2, "end": 3.8},
+        {"word": "costs", "start": 4.0, "end": 4.25},
+        {"word": "cities", "start": 4.35, "end": 4.55},
+        {"word": "millions", "start": 4.65, "end": 4.9}
+      ]
+    },
+    {
+      "id": 2,
+      "start": 18,
+      "end": 30,
+      "scene": "scene2-vision",
+      "label": "Live Vision & Material Breakdown",
+      "text": "Point your camera at anything... in under a second.",
+      "words": [
+        {"word": "Point", "start": 0.0, "end": 0.15},
+        {"word": "your", "start": 0.2, "end": 0.28},
+        {"word": "camera", "start": 0.35, "end": 0.48},
+        {"word": "at", "start": 0.52, "end": 0.56},
+        {"word": "anything", "start": 0.6, "end": 0.78},
+        {"word": "in", "start": 2.0, "end": 2.08},
+        {"word": "under", "start": 2.12, "end": 2.25},
+        {"word": "a", "start": 2.3, "end": 2.35},
+        {"word": "second", "start": 2.4, "end": 2.55}
+      ]
+    },
+    {
+      "id": 3,
+      "start": 30,
+      "end": 50,
+      "scene": "scene3-postcode",
+      "label": "Hyper-Local Postcode Engine",
+      "text": "Then comes the hard part: your local rules... Just exact instructions.",
+      "words": [
+        {"word": "Then", "start": 0.0, "end": 0.12},
+        {"word": "comes", "start": 0.18, "end": 0.25},
+        {"word": "the", "start": 0.28, "end": 0.3},
+        {"word": "hard", "start": 0.33, "end": 0.4},
+        {"word": "part", "start": 0.43, "end": 0.52},
+        {"word": "your", "start": 0.57, "end": 0.62},
+        {"word": "local", "start": 0.65, "end": 0.72},
+        {"word": "rules", "start": 0.75, "end": 0.85},
+        {"word": "Just", "start": 2.0, "end": 2.08},
+        {"word": "exact", "start": 2.12, "end": 2.22},
+        {"word": "instructions", "start": 2.25, "end": 2.4}
+      ]
+    },
+    {
+      "id": 4,
+      "start": 50,
+      "end": 70,
+      "scene": "scene4-architecture",
+      "label": "Engineering Depth",
+      "text": "Standard AI hallucinates local rules. So we separated vision from truth. Zero hallucinations.",
+      "words": [
+        {"word": "Standard", "start": 0.0, "end": 0.18},
+        {"word": "AI", "start": 0.22, "end": 0.28},
+        {"word": "hallucinates", "start": 0.32, "end": 0.45},
+        {"word": "local", "start": 0.48, "end": 0.52},
+        {"word": "rules", "start": 0.55, "end": 0.6},
+        {"word": "So", "start": 0.65, "end": 0.68},
+        {"word": "we", "start": 0.7, "end": 0.73},
+        {"word": "separated", "start": 0.75, "end": 0.88},
+        {"word": "vision", "start": 0.9, "end": 0.97},
+        {"word": "from", "start": 0.98, "end": 1.03},
+        {"word": "truth", "start": 1.05, "end": 1.1},
+        {"word": "Zero", "start": 2.0, "end": 2.08},
+        {"word": "hallucinations", "start": 2.1, "end": 2.25}
+      ]
+    },
+    {
+      "id": 5,
+      "start": 70,
+      "end": 120,
+      "scene": "scene5-outro",
+      "label": "Impact & Keynote Outro",
+      "text": "Any bin. Any postcode. Instant clarity. SortSage—turning everyday cameras into smarter cities.",
+      "words": [
+        {"word": "Any", "start": 0.0, "end": 0.08},
+        {"word": "bin", "start": 0.1, "end": 0.15},
+        {"word": "Any", "start": 0.2, "end": 0.25},
+        {"word": "postcode", "start": 0.27, "end": 0.35},
+        {"word": "Instant", "start": 0.4, "end": 0.48},
+        {"word": "clarity", "start": 0.5, "end": 0.57},
+        {"word": "SortSage", "start": 0.65, "end": 0.75},
+        {"word": "turning", "start": 0.78, "end": 0.83},
+        {"word": "everyday", "start": 0.85, "end": 0.9},
+        {"word": "cameras", "start": 0.92, "end": 0.98},
+        {"word": "into", "start": 0.98, "end": 1.02},
+        {"word": "smarter", "start": 1.03, "end": 1.08},
+        {"word": "cities", "start": 1.1, "end": 1.15}
+      ]
+    }
+  ],
+  "beats": {
+    "hook": {"start": 0, "end": 18, "label": "Hook & Brand Reveal"},
+    "magic_moment": {"start": 18, "end": 30, "label": "Live Vision & Material Breakdown"},
+    "hyperlocal": {"start": 30, "end": 50, "label": "Hyper-Local Postcode Engine"},
+    "engineering": {"start": 50, "end": 70, "label": "Engineering Depth"},
+    "outro": {"start": 70, "end": 120, "label": "Impact & Outro"}
+  }
+}

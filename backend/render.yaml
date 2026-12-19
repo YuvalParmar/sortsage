@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: sortsage-api
+    env: python
+    buildCommand: cd backend && pip install -r requirements.txt && python /models/download_model.py
+    startCommand: python main.py
+    envVars:
+      - key: SUPABASE_URL
+        fromSecret: SUPABASE_URL
+      - key: SUPABASE_KEY
+        fromSecret: SUPABASE_KEY
+      - key: ALLOWED_ORIGINS
+        value: https://sortsage.vercel.app,http://localhost:5173
+      - key: ENVIRONMENT
+        value: production

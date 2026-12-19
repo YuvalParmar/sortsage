@@ -12,57 +12,61 @@ class SanFranciscoScraper(BaseScraper):
 
     def __init__(self):
         super().__init__(
-            city_name="san_francisco", base_url="https://www.sfrecycling.org/rules"
+            city_name="san_francisco", base_url="https://sfenvironment.org/recycling-composting"
         )
 
     def extract_rules(self, soup: BeautifulSoup) -> dict[str, Any]:
         """Extract recycling rules from San Francisco website."""
         rules = {"plastics": {}, "metals": {}, "organics": {}}
 
-        # Try to find rule tables/sections on the page
-        # SFRecycling.org typically has categorized sections
-        sections = soup.find_all(
-            ["section", "div", "dl"],
-            class_=lambda c: c
-            and any(
-                kw in c.lower()
-                for kw in ["plastic", "metal", "organics", "compost", "recycl"]
-            ),
-        )
+        # Extract text content
+        text = self._get_text_content(soup)
 
-        for section in sections:
-            # Get the section heading
-            heading = section.find(["h2", "h3", "h4", "dt"])
-            if heading:
-                heading_text = heading.get_text().lower()
+        # Extract polymer codes from text
+        import re
 
-                # Extract items based on section type
-                items = section.find_all(["li", "div", "dd"])
-                for item in items:
-                    item_text = item.get_text().lower()
+        # Find all polymer codes mentioned on the page
+        polymer_codes = re.findall(r"#(\d)", text)
+        for code in polymer_codes:
+            code_str = str(code)
+            if code_str in ["1", "2", "4", "5", "7"]:
+                rules["plastics"][code_str] = True
 
-                    # Look for polymer codes or item descriptions
-                    if any(
-                        code in item_text
-                        for code in ["#1", "#2", "#4", "#5", "#7", "pet", "hdpe", "pp"]
-                    ):
-                        # This is likely a plastic rule
-                        for code in ["1", "2", "4", "5", "7"]:
-                            if f"#{code}" in item_text or code in item_text:
-                                rules["plastics"][code] = True
+        # Also look for explicit polymer type mentions
+        polymer_mentions = {
+            "#1": "1",
+            "#2": "2",
+            "#4": "4",
+            "#5": "5",
+            "#7": "7",
+        }
 
-                    if "aluminum" in item_text or "can" in item_text:
-                        rules["metals"]["aluminum"] = True
-                    if "steel" in item_text or "tin" in item_text:
-                        rules["metals"]["steel"] = True
+        for pattern, code in polymer_mentions.items():
+            if pattern in text.lower():
+                rules["plastics"][code] = True
 
-                    if (
-                        "compost" in item_text
-                        or "food" in item_text
-                        or "organics" in item_text
-                    ):
-                        rules["organics"]["accepted"] = True
-                        rules["organics"]["compost_bins"] = True
+        # Extract metal rules
+        metals_text = text.lower()
+        if any(
+            kw in metals_text
+            for kw in ["aluminum", "aluminium", "can", "metal"]
+        ):
+            rules["metals"]["aluminum"] = True
+        if any(kw in metals_text for kw in ["steel", "tin"]):
+            rules["metals"]["steel"] = True
+
+        # Extract organic/compost rules
+        org_text = text.lower()
+        if any(kw in org_text for kw in ["compost", "organics", "food scraps"]):
+            rules["organics"]["accepted"] = True
+            rules["organics"]["compost_bins"] = True
+        # SF always has organics accepted
+        if not rules["organics"].get("accepted"):
+            rules["organics"] = {
+                "accepted": True,
+                "compost_bins": True,
+                "methane_potential": "high",
+            }
 
         # If no specific rules found, set defaults for SF
         if not rules["plastics"]:
@@ -77,6 +81,19 @@ class SanFranciscoScraper(BaseScraper):
             }
 
         return rules
+
+    @staticmethod
+    def _get_text_content(soup: BeautifulSoup) -> str:
+        """Extract clean text from BeautifulSoup object."""
+        from bs4 import BeautifulSoup
+
+        # Remove script and style elements
+        for script in soup(["script", "style", "noscript"]):
+            script.decompose()
+
+        text = soup.get_text(separator=" ", strip=True)
+        text = re.sub(r"\s+", " ", text)
+        return text.lower()
 
 
 def scrape_san_francisco_rules() -> dict[str, Any]:

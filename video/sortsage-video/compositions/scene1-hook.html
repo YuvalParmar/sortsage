@@ -1,0 +1,219 @@
+<template>
+  <div id="root" class="clip" data-composition-id="scene1" data-start="0" data-duration="18" data-track-index="0">
+    <div id="scene1-host" style="isolation: isolate">
+      <div id="particles"></div>
+
+      <h1 class="headline">What if your bin<br>knew what to keep?</h1>
+      <p id="subtitle" class="subtitle pulse-enter">SortSage is the AI recycling assistant that reads your items, explains your bins, and helps your city recycle smarter.</p>
+
+      <div class="logo-container">
+        <div class="logo pulse-enter">
+          <span>S</span>
+        </div>
+        <div class="logo-wordmark pulse-enter">SortSage<sup>™</sup></div>
+        <div class="underline-container pulse-enter"><div class="underline"></div></div>
+      </div>
+    </div>
+
+    <style>
+      /* Background gradient */
+      #scene1-host::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(165deg, #090D16 0%, #121826 40%, #0F162A 100%);
+        z-index: -1;
+      }
+
+      /* Floating particles - deterministic */
+      #particles {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+      }
+      .particle {
+        position: absolute;
+        width: 4px;
+        height: 4px;
+        background: rgba(16, 185, 129, 0.2);
+        border-radius: 50%;
+        filter: blur(1px);
+      }
+
+      #headline {
+        font-family: 'Inter', system-ui, sans-serif;
+        font-size: 96px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        line-height: 1;
+        text-align: center;
+        background: linear-gradient(90deg, #FFFFFF 0%, #10B981 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        color: transparent;
+        margin-bottom: 20px;
+      }
+
+      #subtitle {
+        font-family: 'Inter', system-ui, sans-serif;
+        font-size: 28px;
+        font-weight: 400;
+        text-align: center;
+        max-width: 600px;
+        letter-spacing: -0.01em;
+        line-height: 1.5;
+        color: #F8FAFC;
+      }
+
+      .logo-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        margin-top: 40px;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin-bottom: 20px;
+      }
+      .logo span {
+        width: 80px;
+        height: 80px;
+        background: linear-gradient(135deg, #10B981, #06B6D4);
+        border-radius: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 36px;
+        font-weight: 800;
+        color: #FFFFFF;
+        box-shadow:
+          0 12px 32px rgba(16, 185, 129, 0.4),
+          0 0 48px rgba(6, 182, 212, 0.2);
+      }
+      .logo-wordmark {
+        font-family: 'Inter', system-ui, sans-serif;
+        font-size: 42px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        background: linear-gradient(90deg, #FFFFFF 0%, #10B981 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        color: transparent;
+      }
+      .logo-wordmark sup {
+        font-size: 20px;
+        font-weight: 400;
+        color: #94A3B8;
+        background: none;
+        -webkit-text-fill-color: #94A3B8;
+        background-clip: text;
+      }
+
+      .underline-container {
+        width: 200px;
+        height: 4px;
+        position: relative;
+      }
+      .underline {
+        position: absolute;
+        bottom: -6px;
+        left: 0;
+        width: 0%;
+        height: 4px;
+        background: linear-gradient(90deg, #10B981, #06B6D4);
+        border-radius: 2px;
+        box-shadow: 0 0 24px rgba(16, 185, 129, 0.5);
+      }
+    </style>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // Create floating particles - deterministic using pre-calculated positions
+      const particlesContainer = document.getElementById('particles');
+      const particlePositions = [
+        [10, 20, 0.3], [20, 15, 0.2], [30, 25, 0.4], [40, 10, 0.3], [50, 20, 0.25],
+        [60, 30, 0.35], [70, 15, 0.2], [80, 25, 0.3], [90, 10, 0.25], [95, 20, 0.15],
+        [5, 35, 0.3], [15, 45, 0.2], [25, 40, 0.35], [35, 50, 0.25], [45, 45, 0.3],
+        [55, 55, 0.2], [65, 50, 0.35], [75, 60, 0.25], [85, 55, 0.3], [95, 65, 0.15]
+      ];
+
+      particlePositions.forEach(([left, top, opacity]) => {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        p.style.left = left + '%';
+        p.style.top = top + '%';
+        p.style.opacity = opacity;
+        particlesContainer.appendChild(p);
+      });
+
+      // Title entrance with elastic reveal
+      tl.fromTo('#headline',
+        { opacity: 0, y: 40 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.8,
+          ease: 'elastic.out(0.8, 0.2)'
+        }, 0);
+
+      tl.fromTo('#subtitle',
+        { opacity: 0, y: 20 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.6,
+          ease: 'power2.out'
+        }, 0.3);
+
+      tl.fromTo('.logo-container',
+        { opacity: 0, y: 30 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.8,
+          ease: 'back.out(1.7)'
+        }, 0.5);
+
+      // Logo icon pulse - finite repeats
+      tl.to('.logo', {
+        scale: 1.05,
+        duration: 1.2,
+        ease: 'sine.inOut',
+        repeat: 2,
+        yoyo: true
+      }, 0.4);
+
+      // Underline draw
+      tl.to('.underline', {
+        width: '100%',
+        duration: 0.8,
+        ease: 'power2.out'
+      }, 1.3);
+
+      // Particles float - deterministic motion
+      const particles = document.querySelectorAll('.particle');
+      particles.forEach((p, i) => {
+        const startX = parseFloat(p.style.left);
+        const startY = parseFloat(p.style.top);
+        const duration = 6 + (i * 0.2);
+        tl.to(p, {
+          y: startY - 100,
+          x: startX + (i % 3 - 1) * 40,
+          opacity: 0,
+          duration: duration,
+          ease: 'none',
+          repeat: 1,
+          yoyo: true
+        }, 0);
+      });
+
+      window.__timelines["scene1"] = tl;
+    </script>
+  </template>
+</template>

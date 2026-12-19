@@ -4,6 +4,8 @@ Persistent wallet system using Supabase database.
 """
 
 import uuid
+import random
+import string
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, List
@@ -267,3 +269,279 @@ async def get_leaderboard(limit: int = 50) -> List[Dict[str, Any]]:
 def get_partner_deals() -> Dict[str, Any]:
     """Get available partner discount deals."""
     return PARTNER_DEALS
+
+
+async def generate_referral_code(user_id: str) -> str:
+    """Generate a unique 6-char alphanumeric referral code for a user (idempotent).
+
+    Code format: 4 digits + 2 letters (e.g., "1234AB")
+
+    Args:
+        user_id: The user's UUID
+
+    Returns:
+        The user's referral code
+    """
+    try:
+        # Check if user already has a referral code
+        result = (
+            supabase.from_("referral_codes")
+            .select("code")
+            .eq("user_id", user_id)
+            .single()
+            .execute()
+        )
+        if result.data:
+            return result.data.get("code", "")
+
+        # Generate unique code (4 digits + 2 uppercase letters)
+        max_attempts = 100
+        for _ in range(max_attempts):
+            digits = "".join(random.choices(string.digits, k=4))
+            letters = "".join(random.choices(string.ascii_uppercase, k=2))
+            code = f"{digits}{letters}"
+
+            # Check uniqueness
+            existing = (
+                supabase.from_("referral_codes")
+                .select("id")
+                .eq("code", code)
+                .single()
+                .execute()
+            )
+            if not existing.data:
+                # Insert new code
+                supabase.from_("referral_codes").insert({
+                    "user_id": user_id,
+                    "code": code,
+                    "created_at": datetime.utcnow().isoformat(),
+                    "uses": 0,
+                    "max_uses": 50,
+                }).execute()
+                return code
+
+        raise RuntimeError("Failed to generate unique referral code after max attempts")
+    except Exception as e:
+        print(f"Error generating referral code: {e}")
+        raise
+
+
+async def claim_referral(referrer_id: str, referee_id: str) -> Dict[str, Any]:
+    """Claim a referral bonus for both referrer and referee.
+
+    Awards 50 Recoins to referrer and 50 to referee (100 total).
+    Can only be claimed once per user, and only if code hasn't exceeded max uses.
+
+    Args:
+        referrer_id: The user who referred (has the code)
+        referee_id: The user who is claiming (first to use the code)
+
+    Returns:
+        Dict with status and earnings details
+    """
+    try:
+        # Get referrer's referral code
+        result = (
+            supabase.from_("referral_codes")
+            .select("*")
+            .eq("user_id", referrer_id)
+            .single()
+            .execute()
+        )
+
+        if not result.data:
+            return {"error": "Referrer has no referral code generated"}
+
+        code_data = result.data
+        if code_data.get("uses", 0) >= code_data.get("max_uses", 50):
+            return {"error": "Referral code has reached maximum uses"}
+
+        # Check if referee has already claimed
+        existing_claim = (
+            supabase.from_("referral_claims")
+            .select("id")
+            .eq("referee_id", referee_id)
+            .eq("status", "completed")
+            .single()
+            .execute()
+        )
+        if existing_claim.data:
+            return {"error": "You have already claimed a referral bonus"}
+
+        # Check if referrer has already claimed from this referee
+        duplicate_claim = (
+            supabase.from_("referral_claims")
+            .select("id")
+            .eq("referrer_id", referrer_id)
+            .eq("referee_id", referee_id)
+            .eq("status", "completed")
+            .single()
+            .execute()
+        )
+        if duplicate_claim.data:
+            return {"error": "Referral already claimed from this user"}
+
+        # Get referee's wallet to award Recoins
+        referee_wallet = await create_or_get_wallet(referee_id)
+        referrer_wallet = await create_or_get_wallet(referrer_id)
+
+        if referee_wallet is None:
+            return {"error": "Referee wallet not found"}
+
+        # Award 50 Recoins to referee
+        referee_new_balance = float(referee_wallet.balance) + 50
+        supabase.from_("wallets").update(
+            {
+                "balance": referee_new_balance,
+                "updated_at": datetime.utcnow().isoformat(),
+            }
+        ).eq("user_id", referee_id).execute()
+
+        # Award 50 Recoins to referrer
+        referrer_new_balance = float(referrer_wallet.balance) + 50
+        supabase.from_("wallets").update(
+            {
+                "balance": referrer_new_balance,
+                "updated_at": datetime.utcnow().isoformat(),
+            }
+        ).eq("user_id", referrer_id).execute()
+
+        # Increment code uses
+        supabase.from_("referral_codes").update(
+            {
+                "uses": code_data.get("uses", 0) + 1,
+                "updated_at": datetime.utcnow().isoformat(),
+            }
+        ).eq("user_id", referrer_id).execute()
+
+        # Record the referral claim
+        timestamp = datetime.utcnow().isoformat()
+        supabase.from_("referral_claims").insert({
+            "referrer_id": referrer_id,
+            "referee_id": referee_id,
+            "code": code_data.get("code"),
+            "referrer_bonus": 50.0,
+            "referee_bonus": 50.0,
+            "status": "completed",
+            "created_at": timestamp,
+            "completed_at": timestamp,
+        }).execute()
+
+        # Record transactions
+        referee_transaction = {
+            "id": str(uuid.uuid4())[:8],
+            "type": "referral_bonus",
+            "amount": 50.0,
+            "source": "referral_claim",
+            "timestamp": timestamp,
+            "balance_after": referee_new_balance,
+            "referral_code": code_data.get("code"),
+        }
+        supabase.from_("wallets").update(
+            {"transactions": referee_transaction}
+        ).eq("user_id", referee_id).execute()
+
+        referrer_transaction = {
+            "id": str(uuid.uuid4())[:8],
+            "type": "referral_bonus",
+            "amount": 50.0,
+            "source": "referral_claim",
+            "timestamp": timestamp,
+            "balance_after": referrer_new_balance,
+            "referral_code": code_data.get("code"),
+            "referee_id": referee_id,
+        }
+        supabase.from_("wallets").update(
+            {"transactions": referrer_transaction}
+        ).eq("user_id", referrer_id).execute()
+
+        return {
+            "status": "success",
+            "referrer_earned": 50.0,
+            "referee_earned": 50.0,
+            "total_earned": 100.0,
+            "referrer_new_balance": referrer_new_balance,
+            "referee_new_balance": referee_new_balance,
+            "referral_code": code_data.get("code"),
+        }
+    except Exception as e:
+        print(f"Error claiming referral: {e}")
+        return {"error": str(e)}
+
+
+async def get_referral_stats(user_id: str) -> Dict[str, Any]:
+    """Get referral statistics for a user.
+
+    Args:
+        user_id: The user's UUID
+
+    Returns:
+        Dict with total, pending, completed, and earnings stats
+    """
+    try:
+        # Get user's referral code
+        code_result = (
+            supabase.from_("referral_codes")
+            .select("*")
+            .eq("user_id", user_id)
+            .single()
+            .execute()
+        )
+
+        code_data = code_result.data or {}
+        referral_code = code_data.get("code", "")
+        total_uses = code_data.get("uses", 0)
+        max_uses = code_data.get("max_uses", 50)
+
+        # Get referrals where user is referrer
+        referred_as_referrer = (
+            supabase.from_("referral_claims")
+            .select("*")
+            .eq("referrer_id", user_id)
+            .eq("status", "completed")
+            .execute()
+        )
+
+        # Get referrals where user is referee
+        referred_as_referee = (
+            supabase.from_("referral_claims")
+            .select("*")
+            .eq("referee_id", user_id)
+            .eq("status", "completed")
+            .execute()
+        )
+
+        completed = len(referred_as_referrer.data or [])
+        total_earned_from_referrer = sum(
+            float(r.get("referrer_bonus", 0)) for r in (referred_as_referrer.data or [])
+        )
+
+        completed_as_referee = len(referred_as_referee.data or [])
+        total_earned_as_referee = sum(
+            float(r.get("referee_bonus", 0)) for r in (referred_as_referee.data or [])
+        )
+
+        return {
+            "referral_code": referral_code,
+            "total_uses": total_uses,
+            "max_uses": max_uses,
+            "remaining_uses": max_uses - total_uses,
+            "completed": completed,
+            "completed_as_referee": completed_as_referee,
+            "total_earned_from_referrer_role": total_earned_from_referrer,
+            "total_earned_as_referee": total_earned_as_referee,
+            "total_earned": total_earned_from_referrer + total_earned_as_referee,
+        }
+    except Exception as e:
+        print(f"Error getting referral stats: {e}")
+        return {
+            "referral_code": "",
+            "total_uses": 0,
+            "max_uses": 50,
+            "remaining_uses": 50,
+            "completed": 0,
+            "completed_as_referee": 0,
+            "total_earned_from_referrer_role": 0.0,
+            "total_earned_as_referee": 0.0,
+            "total_earned": 0.0,
+        }

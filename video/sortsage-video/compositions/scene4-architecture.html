@@ -1,0 +1,343 @@
+<template>
+  <div id="root" class="clip" data-composition-id="scene4" data-start="50" data-duration="18" data-track-index="0">
+    <div id="scene4-host">
+      <div id="circuit"></div>
+      <div id="gradient-overlay"></div>
+
+      <h1 class="headline">Built on modern AI infrastructure</h1>
+
+      <div class="architecture">
+        <div class="arch-node">
+          <div class="arch-node-box" id="node1">
+            <div class="icon">👁️</div>
+            <div class="label">Vision API</div>
+            <div class="sub">Computer Vision</div>
+          </div>
+          <div class="connection-line"></div>
+        </div>
+
+        <div class="arch-arrow"></div>
+
+        <div class="arch-node">
+          <div class="arch-node-box" id="node2">
+            <div class="icon">🧠</div>
+            <div class="label">LLM Processor</div>
+            <div class="sub">GPT-4 Turbo</div>
+          </div>
+          <div class="connection-line"></div>
+        </div>
+
+        <div class="arch-arrow"></div>
+
+        <div class="arch-node">
+          <div class="arch-node-box" id="node3">
+            <div class="icon">⚡</div>
+            <div class="label">Real-time</div>
+            <div class="sub">< 500ms</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stat-badge">
+        <div class="value" id="stat-value">89%</div>
+        <div class="label">Accuracy</div>
+      </div>
+    </div>
+
+    <style>
+      /* Circuit-like background */
+      #circuit {
+        position: absolute;
+        inset: 0;
+        opacity: 0.05;
+        background:
+          linear-gradient(90deg, transparent 24px, rgba(16, 185, 129, 0.1) 24px, rgba(16, 185, 129, 0.1) 26px),
+          linear-gradient(180deg, transparent 24px, rgba(16, 185, 129, 0.1) 24px, rgba(16, 185, 129, 0.1) 26px);
+        background-size: 50px 50px;
+        pointer-events: none;
+      }
+
+      #headline {
+        font-family: 'Inter', system-ui, sans-serif;
+        font-size: 44px;
+        font-weight: 800;
+        text-align: center;
+        letter-spacing: -0.015em;
+        line-height: 1;
+        margin-bottom: 50px;
+        background: linear-gradient(90deg, #FFFFFF 0%, #10B981 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        color: transparent;
+      }
+
+      .architecture {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 48px;
+        padding: 60px 80px;
+      }
+
+      .arch-node {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+        perspective: 800px;
+      }
+
+      .arch-node-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        width: 200px;
+        height: 120px;
+        background: rgba(14, 20, 31, 0.9);
+        border: 1px solid rgba(30, 42, 58, 0.6);
+        border-radius: 20px;
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        transform-style: preserve-3d;
+      }
+      .arch-node-box .icon {
+        font-size: 36px;
+        filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.3));
+      }
+      .arch-node-box .label {
+        font-size: 16px;
+        font-weight: 600;
+        color: #F8FAFC;
+        letter-spacing: 0.01em;
+      }
+      .arch-node-box .sub {
+        font-size: 14px;
+        color: #94A3B8;
+        font-family: 'JetBrains Mono', monospace;
+      }
+
+      .arch-arrow {
+        width: 80px;
+        height: 4px;
+        background: linear-gradient(90deg, transparent, #10B981, transparent);
+        position: relative;
+        opacity: 0;
+        transform-origin: left center;
+      }
+      .arch-arrow::after {
+        content: '';
+        position: absolute;
+        right: -6px;
+        top: -6px;
+        width: 0;
+        height: 0;
+        border-left: 10px solid #1E2A3A;
+        border-top: 6px solid transparent;
+        border-bottom: 6px solid transparent;
+      }
+
+      .connection-line {
+        width: 120px;
+        height: 2px;
+        background: linear-gradient(90deg, #10B981, #06B6D4);
+        opacity: 0;
+        transform-origin: left center;
+      }
+
+      .stat-badge {
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 32px 56px;
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(6, 182, 212, 0.1));
+        border: 1px solid rgba(16, 185, 129, 0.4);
+        border-radius: 28px;
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+      }
+      .stat-badge .value {
+        font-size: 64px;
+        font-weight: 900;
+        background: linear-gradient(135deg, #F8FAFC, #10B981);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        line-height: 1;
+        letter-spacing: -0.04em;
+        margin-bottom: 8px;
+      }
+      .stat-badge .label {
+        font-size: 20px;
+        color: #94A3B8;
+        margin-top: 6px;
+        text-transform: uppercase;
+        letter-spacing: 0.15em;
+        font-weight: 500;
+      }
+
+      #gradient-overlay {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at 30% 30%, rgba(16, 185, 129, 0.05) 0%, transparent 40%),
+                    radial-gradient(circle at 70% 70%, rgba(6, 182, 212, 0.05) 0%, transparent 40%);
+        pointer-events: none;
+      }
+    </style>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // Create floating nodes for circuit effect - deterministic positions
+      const circuit = document.getElementById('circuit');
+      const nodePositions = [
+        [10, 20], [25, 15], [40, 25], [55, 10], [70, 20],
+        [80, 30], [15, 45], [30, 40], [45, 50], [60, 45],
+        [75, 55], [85, 45], [20, 65], [35, 60], [50, 70],
+        [65, 65], [80, 75], [30, 85], [45, 80], [60, 90]
+      ];
+
+      nodePositions.forEach(([left, top]) => {
+        const node = document.createElement('div');
+        node.className = 'node';
+        node.style.cssText = `
+          position: absolute;
+          width: 16px; height: 16px;
+          background: #10B981;
+          border-radius: 50%;
+          box-shadow: 0 0 12px rgba(16, 185, 129, 0.5);
+          opacity: 0.3;
+          left: ${left}%;
+          top: ${top}%;
+        `;
+        circuit.appendChild(node);
+      });
+
+      // Node 1 entrance
+      gsap.set('#node1', { scale: 0, opacity: 0, rotationY: -30, rotationX: 10 });
+      tl.to('#node1', {
+        scale: 1,
+        opacity: 1,
+        rotationY: 0,
+        rotationX: 0,
+        duration: 0.6,
+        ease: 'power2.out'
+      }, 0);
+
+      // Connection line 1
+      const conn1 = document.querySelectorAll('.arch-node')[0].querySelector('.connection-line');
+      gsap.set(conn1, { scaleX: 0, opacity: 0 });
+      tl.to(conn1, {
+        scaleX: 1,
+        opacity: 1,
+        duration: 0.5,
+        ease: 'power2.out'
+      }, 0.5);
+
+      // Arrow 1
+      gsap.set('.arch-arrow', { opacity: 0, scaleX: 0 });
+      tl.to('.arch-arrow', {
+        opacity: 1,
+        scaleX: 1,
+        duration: 0.5,
+        ease: 'power2.out'
+      }, 0.8);
+
+      // Node 2 entrance
+      gsap.set('#node2', { scale: 0, opacity: 0, rotationY: 30, rotationX: -10 });
+      tl.to('#node2', {
+        scale: 1,
+        opacity: 1,
+        rotationY: 0,
+        rotationX: 0,
+        duration: 0.6,
+        ease: 'power2.out'
+      }, 1.3);
+
+      // Connection line 2
+      const conn2 = document.querySelectorAll('.arch-node')[1].querySelector('.connection-line');
+      gsap.set(conn2, { scaleX: 0, opacity: 0 });
+      tl.to(conn2, {
+        scaleX: 1,
+        opacity: 1,
+        duration: 0.5,
+        ease: 'power2.out'
+      }, 1.4);
+
+      // Arrow 2
+      const arrows = document.querySelectorAll('.arch-arrow');
+      gsap.set(arrows[1], { opacity: 0, scaleX: 0 });
+      tl.to(arrows[1], {
+        opacity: 1,
+        scaleX: 1,
+        duration: 0.5,
+        ease: 'power2.out'
+      }, 1.7);
+
+      // Node 3 entrance
+      gsap.set('#node3', { scale: 0, opacity: 0, rotationY: 5, rotationX: 5 });
+      tl.to('#node3', {
+        scale: 1,
+        opacity: 1,
+        rotationY: 0,
+        rotationX: 0,
+        duration: 0.6,
+        ease: 'power2.out'
+      }, 2.0);
+
+      // Nodes glow when active
+      const nodes = document.querySelectorAll('.arch-node-box');
+      nodes.forEach((node, i) => {
+        tl.to(node, {
+          boxShadow: '0 0 24px rgba(16, 185, 129, 0.6)',
+          duration: 0.4,
+          yoyo: true,
+          repeat: 1,
+          repeatDelay: 0.2
+        }, 0.3 + i * 0.8);
+      });
+
+      // Stat badge entrance
+      gsap.set('.stat-badge', { scale: 0, opacity: 0, y: 30 });
+      tl.to('.stat-badge', {
+        scale: 1,
+        opacity: 1,
+        y: 0,
+        duration: 0.8,
+        ease: 'back.out(1.7)'
+      }, 2.3);
+
+      // Stat counter using GSAP timeline
+      const stat = document.getElementById('stat-value');
+      gsap.to(stat, {
+        text: '89%',
+        duration: 1.2,
+        ease: 'power2.out',
+        onUpdate: function() {
+          const progress = this.progress();
+          const val = Math.floor(progress * 89);
+          stat.textContent = val + '%';
+        }
+      }, 2.6);
+
+      // Circuit nodes float - finite repeats
+      const circuitNodes = document.querySelectorAll('.node');
+      circuitNodes.forEach((n, i) => {
+        const duration = 6 + (i * 0.3);
+        tl.to(n, {
+          y: '-=80px',
+          x: '+=40px',
+          opacity: 0,
+          duration: duration,
+          ease: 'none',
+          repeat: 1,
+          yoyo: true
+        }, 0);
+      });
+
+      window.__timelines["scene4"] = tl;
+    </script>
+  </template>
+</template>

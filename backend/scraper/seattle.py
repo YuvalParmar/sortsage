@@ -13,59 +13,52 @@ class SeattleScraper(BaseScraper):
     def __init__(self):
         super().__init__(
             city_name="seattle",
-            base_url="https://www.seattle.gov/utilities/recycling%20composting/what-can-i-recycle",
+            base_url="https://www.seattle.gov/utilities/waste-recycling/recycling",
         )
 
     def extract_rules(self, soup: BeautifulSoup) -> dict[str, Any]:
         """Extract recycling rules from Seattle website."""
         rules = {"plastics": {}, "metals": {}, "organics": {}}
 
-        # Seattle Public Utilities has clear categorization
-        sections = soup.find_all(
-            ["div", "section"],
-            class_=lambda c: c
-            and any(
-                kw in c.lower()
-                for kw in ["plastic", "metal", "organics", "recycl", "compost"]
-            ),
-        )
+        # Extract text content
+        text = self._get_text_content(soup)
 
-        for section in sections:
-            heading = section.find(["h2", "h3", "h4", "p"])
-            if heading:
-                heading_text = heading.get_text().lower()
+        # Extract polymer codes from text
+        import re
 
-                items = section.find_all(["li", "div"])
-                for item in items:
-                    item_text = item.get_text().lower()
+        # Find all polymer codes mentioned on the page
+        polymer_codes = re.findall(r"#(\d)", text)
+        for code in polymer_codes:
+            code_str = str(code)
+            if code_str in ["1", "2", "5", "7"]:
+                rules["plastics"][code_str] = True
 
-                    # Plastic rules
-                    if any(
-                        code in item_text
-                        for code in ["#1", "#2", "#5", "#7", "pet", "hdpe", "pp"]
-                    ):
-                        for code in ["1", "2", "5", "7"]:
-                            if f"#{code}" in item_text or (
-                                code in item_text and "plastic" in item_text
-                            ):
-                                rules["plastics"][code] = True
+        # Also look for explicit polymer type mentions
+        polymer_mentions = {
+            "#1": "1",
+            "#2": "2",
+            "#5": "5",
+            "#7": "7",
+        }
 
-                    # Metal rules
-                    if "aluminum" in item_text or "can" in item_text:
-                        rules["metals"]["aluminum"] = True
-                    if "steel" in item_text or "tin" in item_text:
-                        rules["metals"]["steel"] = True
+        for pattern, code in polymer_mentions.items():
+            if pattern in text.lower():
+                rules["plastics"][code] = True
 
-                    # Organic rules
-                    if (
-                        "food" in item_text
-                        or "compost" in item_text
-                        or "organics" in item_text
-                    ):
-                        rules["organics"]["accepted"] = True
-                        rules["organics"]["compost_bins"] = True
+        # Extract metal rules
+        metals_text = text.lower()
+        if any(kw in metals_text for kw in ["aluminum", "can", "metal"]):
+            rules["metals"]["aluminum"] = True
+        if any(kw in metals_text for kw in ["steel", "tin"]):
+            rules["metals"]["steel"] = True
 
-        # Seattle defaults if no specific rules found
+        # Organic rules
+        org_text = text.lower()
+        if any(kw in org_text for kw in ["food", "compost", "organics"]):
+            rules["organics"]["accepted"] = True
+            rules["organics"]["compost_bins"] = True
+
+        # If no specific rules found, set defaults for Seattle
         if not rules["plastics"]:
             rules["plastics"] = {"1": True, "2": True, "5": True, "7": False}
         if not rules["metals"]:
@@ -78,6 +71,17 @@ class SeattleScraper(BaseScraper):
             }
 
         return rules
+
+    @staticmethod
+    def _get_text_content(soup: BeautifulSoup) -> str:
+        """Extract clean text from BeautifulSoup object."""
+        # Remove script and style elements
+        for script in soup(["script", "style", "noscript"]):
+            script.decompose()
+
+        text = soup.get_text(separator=" ", strip=True)
+        text = re.sub(r"\s+", " ", text)
+        return text.lower()
 
 
 def scrape_seattle_rules() -> dict[str, Any]:

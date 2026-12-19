@@ -1,12 +1,5 @@
-#!/usr/bin/env python3
-"""RAG Document Ingestion Pipeline for SortSage
-
-Chunks municipal documents, generates embeddings, stores in Supabase with pgvector.
-"""
-
 import json
 import logging
-import re
 
 # Add backend to path
 import sys
@@ -89,7 +82,7 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
     return embeddings.tolist()
 
 
-async def ingest_document(
+def ingest_document(
     city: str,
     material_type: str,
     text: str,
@@ -135,7 +128,7 @@ async def ingest_document(
         return 0
 
 
-async def ingest_scraped_rules(city: str, scraped_data: dict, source_url: str) -> int:
+def ingest_scraped_rules(city: str, scraped_data: dict, source_url: str) -> int:
     """Ingest rules from scraper output."""
     total_count = 0
 
@@ -146,7 +139,7 @@ async def ingest_scraped_rules(city: str, scraped_data: dict, source_url: str) -
         if material_type == "plastics":
             for code, accepted in rules.items():
                 text = f"{material_type.title()} rules for {city}: Polymer #{code}: {'Accepted' if accepted else 'Not accepted'}."
-                count = await ingest_document(
+                count = ingest_document(
                     city,
                     "plastics",
                     text,
@@ -159,7 +152,7 @@ async def ingest_scraped_rules(city: str, scraped_data: dict, source_url: str) -
         elif material_type == "metals":
             for metal, accepted in rules.items():
                 text = f"{material_type.title()} rules for {city}: {metal}: {'Accepted' if accepted else 'Not accepted'}."
-                count = await ingest_document(
+                count = ingest_document(
                     city, "metals", text, source_url, f"{city} {material_type} rules"
                 )
                 total_count += count
@@ -173,14 +166,14 @@ async def ingest_scraped_rules(city: str, scraped_data: dict, source_url: str) -
                 f"Accepted: {accepted}. Compost bins: {compost_bins}. "
                 f"Methane potential: {methane}."
             )
-            count = await ingest_document(
+            count = ingest_document(
                 city, "organics", text, source_url, f"{city} {material_type} rules"
             )
             total_count += count
 
         elif material_type in ["glass", "paper"]:
-            text = f"{material_type.title()} rules for {city}: {json.dumps(rules)}."
-            count = await ingest_document(
+            text = f"{material_type.title()} rules for {city}: {json.dumps(rules)}.""
+            count = ingest_document(
                 city, material_type, text, source_url, f"{city} {material_type} rules"
             )
             total_count += count
@@ -188,8 +181,9 @@ async def ingest_scraped_rules(city: str, scraped_data: dict, source_url: str) -
     return total_count
 
 
-async def reingest_all_cities():
+def reingest_all_cities():
     """Re-ingest all cities from scrapers."""
+    import asyncio
     from scraper.new_york import scrape_new_york_rules
     from scraper.san_francisco import scrape_san_francisco_rules
     from scraper.seattle import scrape_seattle_rules
@@ -204,8 +198,8 @@ async def reingest_all_cities():
     for city, (scraper, url) in cities.items():
         logger.info(f"Ingesting {city}...")
         try:
-            data = await scraper()
-            count = await ingest_scraped_rules(city, data, url)
+            data = scraper()
+            count = ingest_scraped_rules(city, data, url)
             results[city] = count
             logger.info(f"  Inserted {count} chunks")
         except Exception as e:

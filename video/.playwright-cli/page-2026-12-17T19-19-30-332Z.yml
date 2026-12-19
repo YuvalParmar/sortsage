@@ -1,0 +1,61 @@
+- main [ref=f1e4]:
+  - generic [ref=f1e5]:
+    - heading "SortSage" [level=1] [ref=f1e9]
+    - paragraph [ref=f1e10]: Ask anything about recycling. Get expert answers.
+  - region "Select Your City" [ref=f1e11]:
+    - generic [ref=f1e12]:
+      - heading "Select Your City" [level=2] [ref=f1e13]
+      - combobox "Select your city for local recycling rules" [active] [ref=f1e15]:
+        - option "San Francisco"
+        - option "New York"
+        - option "Seattle" [selected]
+  - generic [ref=f1e16]:
+    - region "Upload Item Image" [ref=f1e17]:
+      - generic [ref=f1e18]:
+        - heading "Upload Item Image" [level=2] [ref=f1e20]
+        - generic [ref=f1e23]:
+          - paragraph [ref=f1e24]: Plastic bottle, metal can, organic waste, paper, or glass
+          - generic [ref=f1e25] [cursor=pointer]:
+            - button "Upload waste item image" [ref=f1e26]
+            - generic [ref=f1e27]:
+              - generic [ref=f1e93]: Click or drag to upload image
+              - paragraph [ref=f1e94]: JPG, PNG, WebP · Max 10MB
+          - generic [ref=f1e95]:
+            - paragraph [ref=f1e96]: Was this sorting advice correct?
+            - generic [ref=f1e97]:
+              - button "Yes, accepted" [ref=f1e98] [cursor=pointer]
+              - button "No, not accepted" [ref=f1e101] [cursor=pointer]
+    - region "Ask a Question" [ref=f1e31]:
+      - generic [ref=f1e32]:
+        - heading "Ask a Question" [level=2] [ref=f1e34]
+        - generic [ref=f1e37]:
+          - generic [ref=f1e38]:
+            - generic [ref=f1e39]: Recycling question
+            - textbox "Recycling question" [ref=f1e40]:
+              - /placeholder: Can I recycle an aluminum can in New York?
+              - text: Can I recycle an aluminum can in New York?
+            - button "Ask" [ref=f1e150] [cursor=pointer]
+          - paragraph [ref=f1e42]: "Try: \"Can I recycle pizza boxes in Seattle?\" or \"What plastics does SF accept?\""
+          - region "Answer" [ref=f1e151]:
+            - generic [ref=f1e152]:
+              - generic [ref=f1e153]:
+                - generic [ref=f1e154]: Metal Agent
+                - generic [ref=f1e155]: consulted
+              - generic [ref=f1e156]:
+                - strong [ref=f1e157]: "Answer:"
+                - text: Metal (Aluminum) is accepted in San Francisco
+              - paragraph [ref=f1e158]: "Confidence: 85%"
+  - region "Analysis Results" [ref=f1e104]:
+    - generic [ref=f1e105]:
+      - heading "Analysis Results" [level=2] [ref=f1e107]
+      - generic [ref=f1e110]:
+        - article [ref=f1e112]:
+          - generic [ref=f1e113]:
+            - heading "Unknown" [level=3] [ref=f1e119]
+            - generic [ref=f1e120]: Not Accepted
+          - generic [ref=f1e123]:
+            - generic [ref=f1e124]: "AI: 51%"
+            - generic [ref=f1e125]: "CV: 5100%"
+        - generic [ref=f1e131]:
+          - paragraph [ref=f1e132]: Environmental Impact
+          - paragraph [ref=f1e133]: Correct sorting reduces contamination by ~15-25%

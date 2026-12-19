@@ -1,15 +1,19 @@
 """Base class for municipal rules scrapers"""
 
-import abc
+import asyncio
+import logging
+import re
 from datetime import datetime
 from typing import Any
 
-import requests
+import httpx
 from bs4 import BeautifulSoup
 
+logger = logging.getLogger(__name__)
 
-class BaseScraper(abc.ABC):
-    """Abstract base class for all municipal rule scrapers."""
+
+class BaseScraper:
+    """Abstract base class for all municipal rule scrapers using async httpx."""
 
     def __init__(self, city_name: str, base_url: str):
         self.city_name = city_name
@@ -17,32 +21,65 @@ class BaseScraper(abc.ABC):
         self.rules_cache: dict[str, Any] | None = None
         self.last_scraped: datetime | None = None
         self.ttl = 86400  # 24 hours cache TTL
+        self._client: httpx.AsyncClient | None = None
 
-    @abc.abstractmethod
-    def extract_rules(self, soup: BeautifulSoup) -> dict[str, Any]:
-        """Extract rules from parsed HTML. Must be implemented by subclasses."""
+    async def _get_client(self) -> httpx.AsyncClient:
+        """Get or create async HTTP client."""
+        if self._client is None:
+            self._client = httpx.AsyncClient(
+                timeout=httpx.Timeout(30, connect=10.0),
+                follow_redirects=True,
+            )
+        return self._client
 
-    def scrape(self) -> dict[str, Any]:
+    async def _fetch(self, url: str | None = None) -> str:
+        """Fetch HTML content from URL."""
+        url = url or self.base_url
+        client = await self._get_client()
+
+        response = await client.get(
+            url,
+            headers={
+                "User-Agent": "SortSage/1.0 (educational hackathon project; contact: info@sortsage.ai)",
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language": "en-US,en;q=0.5",
+            },
+        )
+        response.raise_for_status()
+        return response.text
+
+    @staticmethod
+    def _get_text_content(soup: BeautifulSoup) -> str:
+        """Extract clean text from BeautifulSoup object."""
+        # Remove script and style elements
+        for script in soup(["script", "style", "noscript"]):
+            script.decompose()
+
+        text = soup.get_text(separator=" ", strip=True)
+        text = re.sub(r"\s+", " ", text)
+        return text
+
+    async def scrape(self) -> dict[str, Any]:
         """Execute the full scrape cycle: fetch, parse, extract, normalize."""
         try:
-            response = requests.get(
-                self.base_url,
-                timeout=30,
-                headers={"User-Agent": "SortSage/1.0 (educational hackathon project)"},
-            )
-            response.raise_for_status()
-
-            soup = BeautifulSoup(response.text, "html.parser")
-            raw_rules = self.extract_rules(soup)
+            html = await self._fetch()
+            soup = BeautifulSoup(html, "html.parser")
+            raw_rules = await self._extract_rules(soup)
 
             self.last_scraped = datetime.utcnow()
             self.rules_cache = raw_rules
 
             return raw_rules
-        except requests.RequestException as e:
-            print(f"Scrape error for {self.city_name}: {e}")
-            # Return empty dict as graceful fallback
-            return {"plastics": {}, "metals": {}, "organics": {}}
+        except Exception as e:
+            logger.error(f"Scrape error for {self.city_name}: {e}")
+            # Return city defaults as graceful fallback
+            from .normalizer import get_city_defaults
+
+            return get_city_defaults(self.city_name)
+
+    async def _extract_rules(self, soup: BeautifulSoup) -> dict[str, Any]:
+        """Extract rules from parsed HTML. Override in subclasses."""
+        raise NotImplementedError("Subclasses must implement _extract_rules")
 
     def is_cache_valid(self) -> bool:
         """Check if cached rules are still valid (within TTL)."""

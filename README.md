@@ -70,6 +70,14 @@ npm run dev
 # 4. Open http://localhost:5173
 ```
 
+### Live Deployments
+
+- **Frontend (Vercel)**: https://sortsage.vercel.app
+- **Backend (Render)**: https://sortsage-api.onrender.com
+- **Supabase**: Configured via environment variables
+
+> **Note**: Deploy backend to Render first, then update `VITE_API_URL` in `frontend/vercel.json` with the Render backend URL before deploying to Vercel.
+
 ### Docker Deployment
 
 ```bash

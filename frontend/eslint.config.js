@@ -29,6 +29,20 @@ const browserGlobals = {
   FileReader: 'readonly',
   crypto: 'readonly',
   performance: 'readonly',
+  WebSocket: 'readonly',
+  location: 'readonly',
+  history: 'readonly',
+  CustomEvent: 'readonly',
+  Event: 'readonly',
+  EventTarget: 'readonly',
+  BroadcastChannel: 'readonly',
+  Notification: 'readonly',
+  screen: 'readonly',
+  getComputedStyle: 'readonly',
+  matchMedia: 'readonly',
+  scrollTo: 'readonly',
+  innerWidth: 'readonly',
+  innerHeight: 'readonly',
 };
 
 export default tseslint.config(

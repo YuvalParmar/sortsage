@@ -3,6 +3,10 @@ import { apiClient } from './api/client'
 import { LoadingSpinner, InlineLoadingSpinner, ResultSkeleton } from './LoadingSpinner'
 import { Icons } from './Icons'
 import { useToast } from './ToastProvider'
+import { useAuth } from './context/AuthContext'
+import { useWebSocket } from './hooks/useWebSocket'
+import ReferralBanner from './components/ReferralBanner'
+import EnterpriseDashboard from './pages/Enterprise'
 
 // Material category configuration
 const MATERIAL_CONFIG = {
@@ -64,6 +68,20 @@ const CITIES = [
 
 function App() {
   const { toast } = useToast()
+  const { user } = useAuth()
+
+  // Client-side routing for /enterprise/* pages
+  const [path, setPath] = useState(window.location.pathname)
+  useEffect(() => {
+    const handlePopState = () => setPath(window.location.pathname)
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  if (path.startsWith('/enterprise')) {
+    return <EnterpriseDashboard />
+  }
+
   const [uploading, setUploading] = useState(false)
   const [stillWorking, setStillWorking] = useState(false)
   const [dragActive, setDragActive] = useState(false)
@@ -77,10 +95,106 @@ function App() {
   const [ragHealth, setRagHealth] = useState(null)
   const [previewUrl, setPreviewUrl] = useState(null)
   const [isOnline, setIsOnline] = useState(navigator.onLine)
+  const [walletBalance, setWalletBalance] = useState(0)
+
+// Share results state
+const [shareLink, setShareLink] = useState('')
+
+// Copy to clipboard helper
+const copyToClipboard = async (text: string) => {
+  try {
+    await navigator.clipboard.writeText(text)
+    toast({ type: 'success', title: 'Copied!', description: 'Link copied to clipboard' })
+  } catch {
+    toast({ type: 'error', title: 'Copy failed', description: 'Could not copy link' })
+  }
+}
+
+// Image history state
+const [imageHistory, setImageHistory] = useState([])
+const MAX_HISTORY = 10
+
+// Keyboard shortcuts
+const handleKeyDown = useCallback(
+  (e: KeyboardEvent) => {
+    // Escape: close modals/dismiss
+    if (e.key === 'Escape') {
+      setShowFeedback(false)
+      setAsking(false)
+    }
+    // Enter: submit question when input in focus
+    if (e.key === 'Enter' && document.activeElement?.tagName === 'INPUT') {
+      // Let the form handle submit naturally
+    }
+    // r: re-focus upload area
+    if (e.key === 'r') {
+      const uploadInput = document.querySelector('input[type="file"]')
+      if (uploadInput) uploadInput.focus()
+    }
+    // /: focus question input (when not on a form control)
+    if (e.key === '/' && !document.activeElement?.closest('form')) {
+      const questionInput = document.querySelector('#question-input')
+      if (questionInput) questionInput.focus()
+    }
+  },
+  []
+)
+// Add global keydown listener
+useEffect(() => {
+  document.addEventListener('keydown', handleKeyDown)
+  return () => document.removeEventListener('keydown', handleKeyDown)
+}, [handleKeyDown])
+  const [leaderboard, setLeaderboard] = useState([])
+  const [referralCode, setReferralCode] = useState(null)
+
+  // PWA Install prompt state
+  const [deferredPrompt, setDeferredPrompt] = useState(null)
+  const [showInstallPrompt, setShowInstallPrompt] = useState(false)
+
+  // Detect standalone mode (PWA installed)
+  // setIsStandalone is defined for API consistency but state is managed via window.matchMedia
+  // eslint-disable-next-line no-unused-vars
+  const [isStandalone, setIsStandalone] = useState(
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true
+  )
 
   // Geolocation
   const [hasGeolocation, setHasGeolocation] = useState(false)
   const [detectedCity, setDetectedCity] = useState('')
+
+  // WebSocket handlers for real-time updates
+  const handleWalletUpdate = useCallback((payload) => {
+    if (payload.balance !== undefined) {
+      setWalletBalance(payload.balance)
+      toast({
+        type: 'success',
+        title: 'Wallet Updated',
+        description: `New balance: ${payload.balance.toFixed(2)} Recoins`,
+      })
+    }
+  }, [toast])
+
+  // Refresh leaderboard data
+  const refreshLeaderboard = () => {
+    apiClient.getLeaderboard().then(setLeaderboard).catch(console.error)
+  }
+
+  const handleChallengeCreated = useCallback((_payload) => {
+    toast({
+      type: 'success',
+      title: 'Challenge Created!',
+      description: 'Check out the new challenge',
+    })
+  }, [toast])
+
+  // WebSocket connection
+  const { status, connectionAttempts } = useWebSocket({
+    onWalletUpdate: handleWalletUpdate,
+    onLeaderboardUpdate: refreshLeaderboard,
+    onChallengeCreated: handleChallengeCreated,
+    enabled: !!user?.id,
+  })
 
   // Online/offline detection
   useEffect(() => {
@@ -99,6 +213,28 @@ function App() {
       window.removeEventListener('offline', handleOffline)
     }
   }, [toast])
+
+  // PWA Install prompt handling
+  useEffect(() => {
+    const handler = (e) => {
+      e.preventDefault()
+      setDeferredPrompt(e)
+      setShowInstallPrompt(true)
+    }
+    window.addEventListener('beforeinstallprompt', handler)
+    return () => window.removeEventListener('beforeinstallprompt', handler)
+  }, [])
+
+  const handleInstall = async () => {
+    if (!deferredPrompt) return
+    deferredPrompt.prompt()
+    const { outcome } = await deferredPrompt.userChoice
+    if (outcome === 'accepted') {
+      toast({ type: 'success', title: 'App installed!', description: 'SortSage is now available from your home screen.' })
+    }
+    setShowInstallPrompt(false)
+    setDeferredPrompt(null)
+  }
 
   useEffect(() => {
     if ('geolocation' in navigator) {
@@ -134,6 +270,27 @@ function App() {
     }
     return () => clearTimeout(timer)
   }, [uploading, asking])
+
+  // Load initial wallet balance when user is authenticated
+  useEffect(() => {
+    if (user?.id) {
+      apiClient.getWallet()
+        .then((w) => setWalletBalance(w?.balance || 0))
+        .catch(() => setWalletBalance(0))
+
+      // Load leaderboard
+      apiClient.getLeaderboard().then(setLeaderboard).catch(() => setLeaderboard([]))
+
+      // Generate referral code
+      apiClient.generateReferralCode()
+        .then((data) => setReferralCode(data.referral_code))
+        .catch(() => console.error('Failed to generate referral code'))
+    } else {
+      setWalletBalance(0)
+      setLeaderboard([])
+      setReferralCode(null)
+    }
+  }, [user?.id])
 
   const handleDrag = useCallback((e) => {
     e.preventDefault()
@@ -237,7 +394,33 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen bg-background font-body antialiased">
+  <div className="min-h-screen bg-background font-body antialiased">
+      {/* PWA Install Banner */}
+      {showInstallPrompt && !isStandalone && (
+        <div className="bg-forest text-white p-3 sm:p-4 border-b border-border flex flex-col sm:flex-row items-center justify-between gap-3 z-40 animate-slide-up">
+          <div className="flex items-center gap-3">
+            <Icons.sparkles className="w-6 h-6 flex-shrink-0" />
+            <div>
+              <p className="font-medium text-sm">Install SortSage for better experience</p>
+              <p className="text-xs opacity-90">Use offline and get quick access from home screen</p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={handleInstall}
+              className="px-4 py-2 bg-white text-forest rounded-md font-medium text-sm hover:bg-forest/10 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 transition-colors"
+            >
+              Install
+            </button>
+            <button
+              onClick={() => setShowInstallPrompt(false)}
+              className="px-4 py-2 bg-forest/30 text-white rounded-md font-medium text-sm hover:bg-forest/40 focus:outline-none focus:ring-2 focus:ring-white/30 transition-colors"
+            >
+              Maybe later
+            </button>
+          </div>
+        </div>
+      )}
       {!isOnline && (
         <div className="bg-warning text-white p-2 text-center text-sm font-medium z-40">
           You are offline. Reconnecting...
@@ -252,9 +435,56 @@ function App() {
             </h1>
           </div>
           <p className="text-lg text-text-secondary max-w-xl mx-auto">
-            Ask anything about recycling. Get expert answers.
+            Ask anything about recycling. Get expert answers. Earn Recoins through referrals!
           </p>
         </header>
+
+        {/* Referral Banner */}
+        {user && (
+          <section className="mb-6 animate-slide-up" aria-labelledby="referral-heading">
+            <ReferralBanner
+              referralCode={referralCode}
+              isLoading={!referralCode}
+            />
+          </section>
+        )}
+
+        {/* User Info Section - Wallet and WebSocket Status */}
+        {user && (
+          <section className="mb-6 animate-slide-up" aria-labelledby="user-info-heading">
+            <div className="bg-surface rounded-lg border border-border p-4 md:p-5 shadow-sm">
+              <div className="flex items-center justify-between flex-wrap gap-4">
+                {/* Wallet Balance */}
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-lg bg-forest/10 flex items-center justify-center">
+                    <Icons.coin className="text-forest" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-text-secondary">Balance</p>
+                    <p className="font-display text-xl font-semibold text-forest">
+                      {walletBalance.toFixed(2)} Recoins
+                    </p>
+                  </div>
+                </div>
+
+                {/* WebSocket Status */}
+                <div className="flex items-center gap-2 text-sm">
+                  <span className={`w-2 h-2 rounded-full ${
+                    status === 'connected' ? 'bg-success' :
+                    status === 'connecting' || status === 'reconnecting' ? 'bg-warning' :
+                    'bg-error'
+                  }`} aria-hidden="true"></span>
+                  <span className="text-text-secondary">
+                    {status === 'connected' ? 'Real-time connected' :
+                     status === 'connecting' ? 'Connecting...' :
+                     status === 'reconnecting' ? `Reconnecting (${connectionAttempts})` :
+                     'Real-time offline'}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
 
         {hasGeolocation && detectedCity && (
           <div
@@ -625,6 +855,14 @@ function App() {
               <Icons.x className="w-10 h-10 mx-auto text-error mb-2" aria-hidden="true" />
               <p className="text-error font-medium">{result.error}</p>
               <p className="text-sm text-text-secondary mt-1">Please try again with a clearer image</p>
+            </div>
+          </section>
+        )}
+        {result && result.impact_estimate && !result.error && (
+          <section className="mt-4 animate-fade-in" aria-live="polite">
+            <div className="bg-surface rounded-lg border border-forest/20 bg-forest-pale p-4 md:p-5 text-center">
+              <Icons.leaf className="w-8 h-8 mx-auto text-forest mb-3" aria-hidden="true" />
+              <p className="font-display text-semibold text-forest">{result.impact_estimate}</p>
             </div>
           </section>
         )}
